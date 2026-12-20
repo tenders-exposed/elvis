@@ -1,6 +1,7 @@
 import {Combine,Split,X} from 'lucide-react'
 import type {Award,GraphEdge,GraphNode,Settings} from '../types'
 import {amount,medianBids} from './boxFormat'
+import {FlagLines} from './Flags'
 
 const kind=(n:GraphNode)=>n.type==='buyer'?'Government':'Company'
 const plural=(n:GraphNode)=>n.type==='buyer'?'governments':'companies'
@@ -17,6 +18,7 @@ export default function InfoBox({picked,link,nodes,names,awards,settings,onClose
    <h5>Tender</h5>
    <div className="actor"><span className="figure buyer"/>{a?.name}</div>
    <div className="actor"><span className="figure supplier"/>{b?.name}</div>
+   <FlagLines types={link.flags}/>
    <hr/>
    <table className="spec"><tbody>
     <tr><td className="value">{settings.edgeSize==='count'?amount(link.count):amount(link.value)}</td><td className="label">{settings.edgeSize==='count'?'Bids won':"Euro's awarded"}</td></tr>
@@ -33,6 +35,7 @@ export default function InfoBox({picked,link,nodes,names,awards,settings,onClose
     <h5>{kind(n)}</h5>
     <div className="actor"><span className={'figure '+n.type}/>{n.name}</div>
    </>}
+   <FlagLines types={n.flags}/>
    <hr/>
    <table className="spec"><tbody>
     <tr><td className="value">{settings.nodeSize==='count'?amount(n.count):amount(n.value)}</td>

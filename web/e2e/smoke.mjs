@@ -94,6 +94,22 @@ const NAME='E2E Romania '+Date.now().toString(36)
  if(got!==sum)throw new Error(`merged total ${got}, expected ${sum}`)
  log('merged',names.join(' + '),'→ E2E pair')
 
+ // red flags and undisclosed amounts, on the full Romanian sample
+ const full=await ctx.newPage();watch(full)
+ await full.goto(BASE+'/network/view?demo=1&countries=RO&tab=government')
+ const fside=full.getByRole('complementary',{name:'Network sidebar'})
+ await fside.getByRole('button',{name:'Municipiul Timișoara',exact:true}).click()
+ const fdet=full.getByRole('complementary',{name:'Details'})
+ await expect(fdet.locator('.tag.redflag',{hasText:'Company from a tax haven'})).toBeVisible()
+ await fdet.getByRole('button',{name:/red flag/}).first().click()
+ await expect(full.getByRole('tooltip').getByText('Red flags')).toBeVisible()
+ await fside.getByRole('button',{name:'Municipiul Cluj-Napoca',exact:true}).click()
+ await expect(fdet.getByText(/Awarded amount unknown in\s*16\.7%/)).toBeVisible()
+ await fdet.getByRole('button',{name:'Amount not disclosed'}).first().click()
+ await expect(full.getByRole('tooltip')).toContainText('Amount not disclosed in the source data.')
+ await full.close()
+ log('red flags and fruit for undisclosed amounts in the details')
+
  // save needs an account
  await page.getByRole('button',{name:'Save project'}).click()
  await expect(page.getByText('Projects belong to an account')).toBeVisible()

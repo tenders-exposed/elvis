@@ -49,7 +49,7 @@ function Network({mode}:{mode:Mode}){
  const nodeOf=useMemo(()=>{const m=new Map<string,string>();for(const n of network.nodes)for(const id of n.members??[n.id])m.set(id,n.id);return (id:string)=>m.get(id)},[network])
  const link=edge?edges.get(edge):undefined
  const picked=selected.map(id=>nodes.get(id)).filter((n):n is GraphNode=>!!n)
- const total=awards.reduce((s,a)=>s+a.value,0)
+ const total=awards.reduce((s,a)=>s+(a.value??0),0)
  const editQuery=mode.kind==='project'?'/network/new?project='+mode.id
   :filters?'/network/new?from='+encodeURIComponent(encodeDraft({filters,settings,name})):'/network/new'
 

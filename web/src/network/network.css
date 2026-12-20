@@ -149,7 +149,7 @@
 .detailview p { line-height: 1.5; }
 .detailview .link { display: inline; padding: 0; background: none; border: 0; color: var(--ink); font: inherit; text-align: left; text-decoration: underline; text-decoration-color: rgb(var(--fg) / .35); text-underline-offset: 2px; cursor: pointer; }
 .detailview .link:hover { text-decoration-color: currentColor; }
-.detailview .party { padding: 2px 0; }
+.detailview .party { display: flex; align-items: baseline; gap: .1em; padding: 2px 0; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 1em; }
 .tag { display: inline-block; padding: .2em .45em .1em; border: 1px solid rgb(var(--fg) / .2); border-radius: 2px; background: rgb(0 0 0 / .25); font-size: 12.5px; line-height: 18px; }
 :root[data-theme=light] .tag { background: rgb(0 0 0 / .04); }
@@ -199,3 +199,23 @@
   .contracts-table { font-size: 13px; }
   .contracts-table th.title { width: auto; }
 }
+
+/* Red flags and undisclosed amounts (Elvis 1: $color-flags #ff0006, unicode fruits) */
+:root { --flag: #ff0006; }
+:root[data-theme=light] { --flag: #d6000a; }
+.popover-anchor { position: relative; display: inline-block; }
+.popover-trigger { padding: 0; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
+.popover { position: fixed; z-index: 50; width: max-content; max-width: 260px;
+  padding: 12px; border-radius: 3px; background: var(--raised); color: var(--ink); box-shadow: 0 1px 14px rgba(0,0,0,.5); font-size: 13px; font-weight: 400;
+  letter-spacing: normal; text-transform: none; text-align: left; line-height: 1.45; white-space: normal; }
+.popover a { color: var(--accent); text-decoration: underline; }
+.unknown-value .popover-trigger { letter-spacing: 0; }
+.flags { white-space: nowrap; }
+.flags .flags-icon, .flags-tooltip svg, .redflag svg, .info-box .flag svg { display: inline; color: var(--flag); vertical-align: -2px; }
+.flags-count > .popover-trigger { font-weight: 700; border-bottom: 1px solid var(--flag); }
+.flags-tooltip b { display: block; margin-bottom: .4em; color: var(--muted); }
+.flags-tooltip ul { margin: 0 0 .5em; }
+.red-bids { border-bottom: 1px solid var(--flag); }
+.tag.redflag { color: var(--flag); border: none; }
+.info-box .flags { font-size: .8rem; margin-top: 4px; white-space: normal; }
+.contracts-table td.flags { font-size: 14px; }

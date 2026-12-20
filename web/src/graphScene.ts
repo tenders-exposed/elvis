@@ -1,4 +1,5 @@
 import { controlPoint, pointOnCurve, type buildNetwork, type Camera, type XY, type Vertex } from './graphLayout'
+import { flagMarks } from './flags'
 
 export type Network = ReturnType<typeof buildNetwork>
 
@@ -8,13 +9,13 @@ export const palettes = {
     background: '#1a1a1c', grid: '#26262a', halo: '#1a1a1c', glow: 1,
     buyer: '#f0308e', supplier: '#27f0fc', buyerMuted: '#4a2236', supplierMuted: '#1d4a4e',
     link: 'rgba(192,192,192,.22)', linkDim: 'rgba(192,192,192,.06)', linkRelated: 'rgba(255,255,255,.55)', linkActive: '#ffffff',
-    label: 'rgba(255,255,255,.85)', labelActive: '#ffffff',
+    label: 'rgba(255,255,255,.85)', labelActive: '#ffffff', flag: '#ff0006',
   },
   light: {
     background: '#f7f7f8', grid: '#e2e2e7', halo: '#f7f7f8', glow: .45,
     buyer: '#e0247f', supplier: '#14b9c5', buyerMuted: '#f5d0e2', supplierMuted: '#c8eef1',
     link: 'rgba(26,26,28,.16)', linkDim: 'rgba(26,26,28,.05)', linkRelated: 'rgba(26,26,28,.5)', linkActive: '#1a1a1c',
-    label: 'rgba(26,26,28,.85)', labelActive: '#1a1a1c',
+    label: 'rgba(26,26,28,.85)', labelActive: '#1a1a1c', flag: '#e0000a',
   },
 }
 export type Palette = typeof palettes.dark
@@ -94,6 +95,23 @@ export function paint(ctx:CanvasRenderingContext2D, network:Network, view:Camera
     ctx.stroke()
   }
   ctx.restore()
+  // red flags sit on the middle of their connection
+  ctx.textAlign='center'
+  ctx.textBaseline='middle'
+  ctx.font='16px "Roboto Condensed",Arial,sans-serif'
+  for(const link of links) {
+    const marks=flagMarks(link.flags)
+    if(!marks) continue
+    const p=pointOnCurve(link,.5),x=view.x+p.x*scale,y=view.y+p.y*scale
+    if(x<-40||y<-20||x>width+40||y>height+20) continue
+    ctx.globalAlpha=dim&&!(focus.has(link.source.id)||focus.has(link.target.id))?.25:1
+    ctx.lineWidth=3
+    ctx.strokeStyle=palette.halo
+    ctx.strokeText(marks,x,y)
+    ctx.fillStyle=palette.flag
+    ctx.fillText(marks,x,y)
+  }
+  ctx.globalAlpha=1
   const visible: (Vertex & {r:number})[]=[]
   const occupied:Box[]=[]
   for(const vertex of points) {
