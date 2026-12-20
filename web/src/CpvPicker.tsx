@@ -1,6 +1,13 @@
 import {useMemo,useState} from 'react'
 import {ChevronRight,Search} from 'lucide-react'
-import {checkState,filterTree,toggle,type CpvNode} from './cpvTree'
+import {checkState,filterTree,toggle,toggleAll,type CpvNode} from './cpvTree'
+
+/** Tri-state "select all" checkbox, styled like the tree's own. */
+export function AllBox({label,state,onClick}:{label:string,state:'all'|'some'|'none',onClick:()=>void}){
+ return <button type="button" role="checkbox" aria-checked={state==='all'?true:state==='some'?'mixed':false} className={'cpv-check toggle-all '+state} onClick={onClick}>
+  <span className="box" aria-hidden/><span className="cpv-name">{label}</span>
+ </button>
+}
 
 /** Searchable market tree with tri-state checkboxes, after the Elvis 1 jstree selector. */
 export default function CpvPicker({tree,selected,onChange}:{tree:CpvNode[],selected:Set<string>,onChange:(s:Set<string>)=>void}){
@@ -26,6 +33,8 @@ export default function CpvPicker({tree,selected,onChange}:{tree:CpvNode[],selec
  }
  return <div className="cpv-tree">
   <label className="cpv-search"><Search size={16}/><input type="search" placeholder="search for keyword of CPV code.." value={term} onChange={e=>setTerm(e.target.value)} aria-label="Search markets"/></label>
+  {shown.length>0&&<AllBox label={searching?'All matching markets':'All markets'} state={checkState({code:'',name:'',count:0,own:0,children:shown},selected)}
+   onClick={()=>onChange(toggleAll(shown,selected))}/>}
   {shown.length?<ul className="cpv-list">{shown.map(n=>row(n,0))}</ul>:<p className="hint">No markets match “{term}”.</p>}
  </div>
 }

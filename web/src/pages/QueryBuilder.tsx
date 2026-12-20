@@ -3,7 +3,7 @@ import {useNavigate,useSearchParams} from 'react-router-dom'
 import {useQuery} from '@tanstack/react-query'
 import {Globe2,X} from 'lucide-react'
 import ActorPicker from '../ActorPicker'
-import CpvPicker from '../CpvPicker'
+import CpvPicker,{AllBox} from '../CpvPicker'
 import RangeSlider from '../RangeSlider'
 import {api,stepFacets} from '../api'
 import {buildCpvTree,leaves} from '../cpvTree'
@@ -177,6 +177,8 @@ function CountryPicker({options,value,onChange,loading}:{options:{code:string,na
    value={text} onFocus={()=>setOpen(true)} onChange={e=>{setText(e.target.value);setOpen(true)}} disabled={!options.length}/></div>
   {open&&hits.length>0&&<ul className="picker-results" role="listbox" aria-label="Countries">{hits.map(o=><li key={o.code}>
    <button type="button" role="option" aria-selected={false} onClick={()=>{onChange([...value,o.code]);setText('')}}>{o.name}<small>{o.code} · {o.count}</small></button></li>)}</ul>}
+  {options.length>1&&<AllBox label="All countries" state={options.every(o=>value.includes(o.code))?'all':value.length?'some':'none'}
+   onClick={()=>onChange(options.every(o=>value.includes(o.code))?[]:options.map(o=>o.code))}/>}
   {value.length>0&&<div className="chips">{value.map(c=><button type="button" key={c} className="chip" aria-label={'Remove '+name(c)} onClick={()=>onChange(value.filter(x=>x!==c))}>{name(c)}<X size={12}/></button>)}</div>}
  </div>
 }

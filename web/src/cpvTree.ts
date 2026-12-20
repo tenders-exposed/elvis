@@ -56,6 +56,11 @@ export function toggle(n:CpvNode,selected:Set<string>):Set<string>{
  return next
 }
 
+/** Select every market in these nodes, or clear them all when all are already selected. */
+export function toggleAll(nodes:CpvNode[],selected:Set<string>):Set<string>{
+ return toggle({code:'',name:'',count:0,own:0,children:nodes},selected)
+}
+
 export function filterTree(tree:CpvNode[],term:string):CpvNode[]{
  const t=term.trim().toLowerCase()
  if(!t)return tree
