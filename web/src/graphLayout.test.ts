@@ -1,4 +1,4 @@
-import {locate} from './graphScene'
+import {emphasis,locate} from './graphScene'
 import { describe, expect, it } from 'vitest'
 import { buildNetwork, easeInOut, fitView, focusView, pointOnCurve, tweenView, zoomAt } from './graphLayout'
 import type { GraphNode, GraphEdge } from './types'
@@ -131,5 +131,26 @@ describe('tweenView',()=>{
   const centre=(v:{x:number,y:number,scale:number})=>({x:(400-v.x)/v.scale,y:(300-v.y)/v.scale})
   const a=centre(from),b=centre(to),m=centre(mid)
   expect(m.x).toBeCloseTo((a.x+b.x)/2);expect(m.y).toBeCloseTo((a.y+b.y)/2)
+ })
+})
+
+describe('emphasis',()=>{
+ const network=buildNetwork(nodes,edges)   // buyer 0 connected to suppliers 1..15
+ it('a selected tender lights only itself and its two ends',()=>{
+  const e=emphasis(network,[],null,'e1')
+  expect([...e.active]).toEqual(['e1'])
+  expect([...e.lit].sort()).toEqual(['0','1'])
+  expect(e.related(network.links.find(l=>l.id==='e2')!)).toBe(false)
+  expect(e.dim).toBe(true)
+ })
+ it('a selected node still lights all its connections and neighbours',()=>{
+  const e=emphasis(network,['0'],null)
+  expect(network.links.every(e.related)).toBe(true)
+  expect(e.lit.size).toBe(16)
+  expect(e.active.size).toBe(0)
+ })
+ it('a hovered connection is active, like a selected one',()=>{
+  const e=emphasis(network,[],{kind:'edge',id:'e3'})
+  expect([...e.active]).toEqual(['e3']);expect([...e.lit].sort()).toEqual(['0','3'])
  })
 })

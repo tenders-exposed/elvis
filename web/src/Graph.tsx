@@ -11,6 +11,8 @@ type Props = {
   nodes:GraphNode[]
   edges:GraphEdge[]
   selected:string[]
+  /** A selected connection: drawn active, with only its two ends lit. */
+  edge?:string|null
   onSelect:(id:string|null,multi:boolean)=>void
   onEdge:(id:string)=>void
   settings?:Settings
@@ -36,7 +38,7 @@ function distance(a:XY,b:XY) {
   return Math.hypot(a.x-b.x,a.y-b.y)
 }
 
-export default function Graph({nodes,edges,selected,onSelect,onEdge,settings=defaultSettings,controls=true,ref}: Props) {
+export default function Graph({nodes,edges,selected,edge:picked,onSelect,onEdge,settings=defaultSettings,controls=true,ref}: Props) {
   const canvas=useRef<HTMLCanvasElement>(null)
   const [size,setSize]=useState({width:0,height:0})
   const portrait=size.width<size.height*.95
@@ -87,8 +89,8 @@ export default function Graph({nodes,edges,selected,onSelect,onEdge,settings=def
       el.height=h
     }
     const ctx=el.getContext('2d')
-    if(ctx) paint(ctx,network,view,size,selected,hover,labels,ratio,palette)
-  },[network,view,size,selected,hover,labels,palette])
+    if(ctx) paint(ctx,network,view,size,selected,hover,labels,ratio,palette,picked)
+  },[network,view,size,selected,hover,labels,palette,picked])
 
   function activate(hit:Hit,multi:boolean) {
     if(hit?.kind==='edge') onEdge(hit.id)
@@ -193,14 +195,14 @@ export default function Graph({nodes,edges,selected,onSelect,onEdge,settings=def
     const image=document.createElement('canvas')
     image.width=size.width*2
     image.height=size.height*2
-    paint(image.getContext('2d')!,network,view,size,selected,null,labels,2,palette)
+    paint(image.getContext('2d')!,network,view,size,selected,null,labels,2,palette,picked)
     save(image)
   }
   function exportPng(width:number,height:number) {
     const image=document.createElement('canvas')
     image.width=width
     image.height=height
-    paint(image.getContext('2d')!,network,fitView(network.points,width,height),{width,height},selected,null,labels,1,palette)
+    paint(image.getContext('2d')!,network,fitView(network.points,width,height),{width,height},selected,null,labels,1,palette,picked)
     save(image)
   }
   function focus(ids:string[],inset=0) {

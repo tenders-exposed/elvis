@@ -122,7 +122,7 @@ function Network({mode}:{mode:Mode}){
    {data.status==='loading'?<p className="empty" role="status">Please wait, the network is being loaded...</p>
    :!awards.length?<div className="empty"><h2>No awards match</h2><p>Try wider criteria.</p>{!readOnly&&<Link className="btn-large" to={editQuery}>Edit query</Link>}</div>
    :<Graph ref={graph} controls={false} settings={settings} nodes={network.nodes} edges={network.edges}
-     selected={link?[link.source,link.target]:selected} onSelect={select} onEdge={pickEdge}/>}
+     selected={link?[]:selected} edge={link?.id} onSelect={select} onEdge={pickEdge}/>}
   </div>
 
   {sidebar?<Sidebar head={<div className="sidebar-title">{title}</div>} data={data} tab={tab} setTab={t=>setUrl({tab:t})}

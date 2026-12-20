@@ -1,4 +1,4 @@
-import { controlPoint, pointOnCurve, type buildNetwork, type Camera, type XY, type Vertex } from './graphLayout'
+import { controlPoint, pointOnCurve, type buildNetwork, type Camera, type Link, type XY, type Vertex } from './graphLayout'
 import { flagMarks } from './flags'
 
 export type Network = ReturnType<typeof buildNetwork>
@@ -57,17 +57,28 @@ function abbreviate(ctx:CanvasRenderingContext2D,name:string,width:number) {
   return text.trimEnd()+'…'
 }
 
+/** What to emphasise. A selected or hovered node lights all its connections and neighbours;
+ *  a selected or hovered connection (a tender) lights only itself and its two ends. */
+export function emphasis(network:Network, selected:string[], hover:Hit, edge?:string|null) {
+  const {graph}=network
+  const anchors=new Set(selected.filter(id=>graph.hasNode(id)))
+  if(hover?.kind==='vertex' && graph.hasNode(hover.id)) anchors.add(hover.id)
+  const active=new Set([edge,hover?.kind==='edge'?hover.id:null].filter((id):id is string=>!!id&&graph.hasEdge(id)))
+  const focus=new Set(anchors)
+  if(edge&&active.has(edge)) graph.extremities(edge).forEach(id=>focus.add(id))
+  const lit=new Set(focus)
+  for(const id of anchors) graph.forEachNeighbor(id,neighbor=>lit.add(neighbor))
+  for(const id of active) graph.extremities(id).forEach(end=>lit.add(end))
+  const related=(link:Link)=>anchors.has(link.source.id)||anchors.has(link.target.id)
+  return {focus,lit,active,related,dim:lit.size>0}
+}
+
 export function paint(ctx:CanvasRenderingContext2D, network:Network, view:Camera, size:Size,
-  selected:string[], hover:Hit, labels:boolean, pixelRatio:number, palette:Palette=palettes.dark) {
+  selected:string[], hover:Hit, labels:boolean, pixelRatio:number, palette:Palette=palettes.dark, edge?:string|null) {
   const {width,height}=size
   const {scale}=view
-  const {graph,points,links}=network
-  const focus=new Set(selected.filter(id=>graph.hasNode(id)))
-  if(hover?.kind==='vertex' && graph.hasNode(hover.id)) focus.add(hover.id)
-  const lit=new Set(focus)
-  for(const id of focus) graph.forEachNeighbor(id,neighbor=>lit.add(neighbor))
-  if(hover?.kind==='edge' && graph.hasEdge(hover.id)) graph.extremities(hover.id).forEach(id=>lit.add(id))
-  const dim=lit.size>0
+  const {points,links}=network
+  const {focus,lit,active:activeLinks,related:relates,dim}=emphasis(network,selected,hover,edge)
 
   ctx.setTransform(pixelRatio,0,0,pixelRatio,0,0)
   ctx.fillStyle=palette.background
@@ -85,8 +96,8 @@ export function paint(ctx:CanvasRenderingContext2D, network:Network, view:Camera
   for(const link of links) {
     const {source:a,target:b}=link
     const c=controlPoint(link)
-    const active=hover?.kind==='edge' && link.id===hover.id
-    const related=focus.has(a.id)||focus.has(b.id)
+    const active=activeLinks.has(link.id)
+    const related=relates(link)
     ctx.beginPath()
     ctx.moveTo(a.x,a.y)
     ctx.quadraticCurveTo(c.x,c.y,b.x,b.y)
@@ -104,7 +115,7 @@ export function paint(ctx:CanvasRenderingContext2D, network:Network, view:Camera
     if(!marks) continue
     const p=pointOnCurve(link,.5),x=view.x+p.x*scale,y=view.y+p.y*scale
     if(x<-40||y<-20||x>width+40||y>height+20) continue
-    ctx.globalAlpha=dim&&!(focus.has(link.source.id)||focus.has(link.target.id))?.25:1
+    ctx.globalAlpha=dim&&!(relates(link)||activeLinks.has(link.id))?.25:1
     ctx.lineWidth=3
     ctx.strokeStyle=palette.halo
     ctx.strokeText(marks,x,y)
