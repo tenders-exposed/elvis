@@ -11,7 +11,12 @@ export const COLOURS={supplier:'rgb(36, 243, 255)',buyer:'rgb(246, 49, 136)'}
 export const BACKGROUND={dark:'#1a1a1c',light:'#f7f7f8'}
 
 // app/controllers/network/show.js networkOptions in Elvis 1
-export function visOptions(theme:Theme,large=false){
+/** Above 6 connections per entity on average, Elvis 1's damping (0.09) leaves the network
+ *  oscillating for ever, every node at vis's speed limit; 0.4 lets it come to rest. */
+export const DENSE_DAMPING=.4
+export const dense=(nodes:number,edges:number)=>nodes>0&&2*edges/nodes>6
+
+export function visOptions(theme:Theme,large=false,crowded=false){
  return {
   nodes:{shape:'dot',scaling:{min:5,max:30},font:{face:'Roboto Condensed',size:9,color:INK[theme]}},
   edges:{
@@ -24,7 +29,7 @@ export function visOptions(theme:Theme,large=false){
   layout:{improvedLayout:true},
   physics:{
    enabled:true,maxVelocity:50,minVelocity:.1,solver:'barnesHut',timestep:.3,adaptiveTimestep:true,
-   barnesHut:{gravitationalConstant:-2000,springConstant:.04,damping:.09},
+   barnesHut:{gravitationalConstant:-2000,springConstant:.04,damping:crowded?DENSE_DAMPING:.09},
    stabilization:{enabled:true,iterations:1000,updateInterval:100,onlyDynamicEdges:false,fit:true},
   },
   // Elvis 1 restyled vis's zoom buttons into its right-hand rail; this app draws that rail itself.

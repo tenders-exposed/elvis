@@ -2,8 +2,8 @@ import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'reac
 import { DataSet, Network, type IdType } from 'vis-network/standalone'
 import type { GraphNode, GraphEdge, Settings } from './types'
 import { defaultSettings } from './draft'
-import { BACKGROUND, visEdges, visNodes, visOptions } from './visGraph'
-import type { LayoutMessage } from './layout.worker'
+import { BACKGROUND, dense, visEdges, visNodes, visOptions } from './visGraph'
+import type { LayoutMessage } from './layout'
 import { useTheme } from './theme'
 import './Graph.css'
 
@@ -33,6 +33,10 @@ export type GraphHandle = {
 /** Above this many connections, edges stop carrying their own physics bodies (smooth: continuous)
  *  and vis's physics runs in a worker (physics.ts, step for step the same) instead of on the page. */
 const LARGE=1500
+/** How long a network may keep moving after its stabilization before it is frozen, as if "Stop
+ *  movement" had been pressed: a network that never comes to rest would otherwise run vis's
+ *  physics on the page for ever. The worker keeps the same limit (layout.ts). */
+const SETTLE_MS=30000
 type Body = { body:{ nodes:Record<string,{x:number,y:number}|undefined> } }
 type Info = { ms:number, iterations:number, nodes:number, edges:number }
 
@@ -49,6 +53,13 @@ export default function Graph({nodes,edges,selected,edge,onSelect,onEdge,setting
   const worker=useRef<{worker:Worker,phase:'stabilizing'|'live'}|null>(null)
   const stopWorker=()=>{ worker.current?.worker.terminate(); worker.current=null }
   /** Hands the network back to vis, whose physics then runs as in Elvis 1. */
+  // A network vis lays out itself (not large) is frozen if it has not come to rest in time.
+  const settle=useRef(0)
+  const freeze=()=>{
+    clearTimeout(settle.current)
+    moving.current=false
+    vis.current?.setOptions({physics:{enabled:false}})
+  }
   const release=()=>{
     stopWorker()
     if(moving.current) vis.current?.setOptions({physics:{enabled:true}})
@@ -59,16 +70,24 @@ export default function Graph({nodes,edges,selected,edge,onSelect,onEdge,setting
   useEffect(()=>{
     const network=new Network(box.current!,{nodes:new DataSet<object>([]),edges:new DataSet<object>([])},visOptions(useTheme.getState().theme))
     let started=0,total=0
-    network.on('startStabilizing',()=>{ started=performance.now() })
+    // vis starts simulating: after loading, a drag, or "Stop movement" pressed again
+    network.on('startStabilizing',()=>{
+      started=performance.now()
+      clearTimeout(settle.current)
+      settle.current=window.setTimeout(freeze,SETTLE_MS)
+    })
     network.on('stabilizationProgress',({iterations,total:of}:{iterations:number,total:number})=>{
       total=of
       setProgress(Math.round(iterations/of*100))
     })
     network.on('stabilizationIterationsDone',()=>{
+      clearTimeout(settle.current)
+      settle.current=window.setTimeout(freeze,SETTLE_MS)
       setProgress(100)
       setInfo({ms:Math.ceil(performance.now()-started),iterations:total,
         nodes:Object.keys(network.getPositions()).length,edges:count.current})
     })
+    network.on('stabilized',()=>clearTimeout(settle.current))
     network.on('click',({nodes,edges,event}:{nodes:IdType[],edges:IdType[],event:{srcEvent:MouseEvent}})=>{
       const e=event.srcEvent, multi=!!(e?.shiftKey||e?.metaKey||e?.ctrlKey)
       if(nodes.length) handlers.current.onSelect(String(nodes[0]),multi)
@@ -79,7 +98,7 @@ export default function Graph({nodes,edges,selected,edge,onSelect,onEdge,setting
     network.on('dragStart',({nodes}:{nodes:IdType[]})=>{ if(nodes.length&&worker.current?.phase==='live') release() })
     vis.current=network
     if(import.meta.env.DEV) Object.assign(window,{__vis:network})
-    return ()=>{ stopWorker(); network.destroy(); vis.current=null }
+    return ()=>{ clearTimeout(settle.current); stopWorker(); network.destroy(); vis.current=null }
   },[])
 
   // New data restarts the stabilization, with its loading bar, as a new Elvis 1 network did.
@@ -87,12 +106,14 @@ export default function Graph({nodes,edges,selected,edge,onSelect,onEdge,setting
     const network=vis.current!
     const started=performance.now()
     stopWorker()
+    clearTimeout(settle.current)
     count.current=edges.length
     setProgress(0)
     setInfo(null)
     moving.current=true
     const large=edges.length>LARGE
-    network.setOptions({physics:{enabled:!large},edges:{smooth:visOptions(theme,large).edges.smooth}})
+    const options=visOptions(theme,large,dense(nodes.length,edges.length))
+    network.setOptions({physics:{enabled:!large,barnesHut:options.physics.barnesHut},edges:{smooth:options.edges.smooth}})
     network.setData({nodes:new DataSet<object>(visNodes(nodes,settings)),edges:new DataSet<object>(visEdges(edges,settings))})
     if(!large) return
     // vis has placed the nodes; its stabilization continues from there in the worker, in vis's node
@@ -130,9 +151,15 @@ export default function Graph({nodes,edges,selected,edge,onSelect,onEdge,setting
         if(!moving.current) stopWorker()
       }
       else if(m.kind==='frame') later(m.x,m.y)
-      else { cancelAnimationFrame(raf); apply(m.x,m.y); release() }
+      else {
+        cancelAnimationFrame(raf)
+        apply(m.x,m.y)
+        // At rest: vis takes over, as in Elvis 1. Out of time: frozen, until "Stop movement" is pressed again.
+        if(m.stable) release()
+        else { stopWorker(); moving.current=false }
+      }
     }
-    job.worker.postMessage({x,y,links:Uint32Array.from(links),iterations:1000},[x.buffer,y.buffer])
+    job.worker.postMessage({x,y,links:Uint32Array.from(links),iterations:1000,options:{damping:options.physics.barnesHut.damping},maxMs:SETTLE_MS},[x.buffer,y.buffer])
     return ()=>{ cancelAnimationFrame(raf); stopWorker() }
   },[nodes,edges,settings]) // eslint-disable-line react-hooks/exhaustive-deps
 

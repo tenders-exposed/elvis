@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest'
-import {visEdges,visNodes,visOptions} from './visGraph'
+import {DENSE_DAMPING,dense,visEdges,visNodes,visOptions} from './visGraph'
 import type {GraphEdge,GraphNode} from './types'
 
 const nodes:GraphNode[]=[
@@ -52,5 +52,17 @@ describe('visEdges',()=>{
  })
  it('sizes connections by money when asked',()=>{
   expect(visEdges(edges,{nodeSize:'value',edgeSize:'value'}).map(e=>e.value)).toEqual([400,0])
+ })
+})
+
+describe('dense networks',()=>{
+ it('are those with more than 6 connections per entity on average',()=>{
+  expect(dense(278,615)).toBe(false)   // Sweden, 4.4: settles with Elvis 1's physics
+  expect(dense(508,1798)).toBe(true)   // Germany, 7.1: oscillates for ever with it
+  expect(dense(0,0)).toBe(false)
+ })
+ it('get more damping so that they come to rest; others keep Elvis 1\'s',()=>{
+  expect(visOptions('dark',false,true).physics.barnesHut.damping).toBe(DENSE_DAMPING)
+  expect(visOptions('dark').physics.barnesHut.damping).toBe(.09)
  })
 })
