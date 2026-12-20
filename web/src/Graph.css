@@ -1,0 +1,66 @@
+.elvis-graph {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+  background: #f9fbfe;
+}
+.elvis-graph canvas {
+  display:block;
+  width:100%;
+  height:100%;
+  touch-action:none;
+  user-select:none;
+  outline-offset:-3px;
+}
+.graph-controls {
+  position:absolute;
+  right:18px;
+  bottom:18px;
+  display:flex;
+  align-items:center;
+  gap:2px;
+  padding:4px;
+  border-radius:11px;
+  border:1px solid #dfe5ef;
+  background:white;
+  box-shadow:0 2px 6px #2037620a,0 5px 16px #2037620a;
+}
+.graph-controls button {
+  display:grid;
+  place-items:center;
+  cursor:pointer;
+  background:transparent;
+  padding:0;
+  color:#425370;
+  border:0;
+  border-radius:7px;
+  width:34px;
+  height:34px;
+}
+.graph-controls button[aria-pressed=true], .graph-controls button:hover {
+  background:#edf3ff;
+  color:#305ce8;
+}
+.graph-controls span {
+  width:1px;
+  height:20px;
+  background:#e2e8f0;
+  margin:0 3px;
+}
+.graph-controls button svg {
+  width:17px;
+  height:17px;
+  stroke-width:2;
+}
+.graph-announcement {
+  position:absolute;
+  width:1px;
+  height:1px;
+  overflow:hidden;
+  clip-path:inset(50%);
+}
+@media (max-width:560px) {
+  .graph-controls {right:10px;bottom:10px}
+  .graph-controls button {width:31px;height:32px}
+}

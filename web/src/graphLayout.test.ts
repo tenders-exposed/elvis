@@ -1,0 +1,73 @@
+import {locate} from './graphScene'
+import { describe, expect, it } from 'vitest'
+import { buildNetwork, fitView, pointOnCurve, zoomAt } from './graphLayout'
+import type { GraphNode, GraphEdge } from './types'
+
+const nodes: GraphNode[] = Array.from({ length: 16 }, (_, i) => ({
+  id: String(i), name: 'Entity ' + i, value: i ? i : 200, count: i ? 1 : 15,
+  type: i ? 'supplier' : 'buyer',
+}))
+const edges: GraphEdge[] = nodes.slice(1).map(({ id }) => ({
+  id: 'e' + id, source: '0', target: id, count: 1, value: +id, tenders: [],
+}))
+
+describe('network layout', () => {
+  it('places a hub and its suppliers reproducibly without moving input data', () => {
+    const { points, graph } = buildNetwork(nodes, edges)
+    expect(points).toEqual(buildNetwork(nodes, edges).points)
+    expect(nodes[0]).not.toHaveProperty('x')
+    expect(graph.neighbors('0')).toHaveLength(15)
+    for (const a of points) {
+      for (const b of points) {
+        if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(a.radius + b.radius)
+      }
+    }
+    expect(points[0].radius).toBeGreaterThan(points[1].radius)
+  })
+  it('supports parallel awards and skips unavailable endpoints', () => {
+    const { links } = buildNetwork(nodes.slice(0, 2), [...edges, { ...edges[0], id: 'other' }])
+    expect(links).toHaveLength(2)
+    expect(pointOnCurve(links[0], .5)).not.toEqual(pointOnCurve(links[1], .5))
+  })
+  it('fits a phone viewport including empty and isolated data', () => {
+    for (const group of [[], nodes.slice(0, 1), nodes]) {
+      const { points } = buildNetwork(group, [])
+      const view = fitView(points, 320, 480)
+      expect(view.scale).toBeGreaterThan(0)
+      for (const p of points) {
+        expect(Math.abs(view.x + p.x * view.scale - 160) + p.radius * view.scale).toBeLessThan(160)
+        expect(Math.abs(view.y + p.y * view.scale - 240) + p.radius * view.scale).toBeLessThan(240)
+      }
+    }
+  })
+  it('rotates wide layouts into portrait orientation for phones', () => {
+    const { points } = buildNetwork(nodes, edges, true)
+    const span=(axis:'x'|'y')=>Math.max(...points.map(n=>n[axis]))-Math.min(...points.map(n=>n[axis]))
+    expect(span('y')).toBeGreaterThan(span('x'))
+  })
+  it('keeps the cursor anchored when zooming', () => {
+    const view = { x: 10, y: 30, scale: 2 }
+    expect(zoomAt(view, { x: 50, y: 90 }, 2)).toEqual({ x: -30, y: -30, scale: 4 })
+  })
+})
+
+describe('graph pointer targets', () => {
+  it('distinguishes parallel curves through a pan and zoom', () => {
+    const network = buildNetwork(nodes.slice(0, 2), [edges[0], { ...edges[0], id:'other' }])
+    const view = { x: 45, y: 170, scale: 2.4 }
+    for(const edge of network.links) {
+      const {x,y}=pointOnCurve(edge,.5)
+      expect(locate(network,view,{ x:view.x+x*view.scale, y:view.y+y*view.scale })).toEqual({kind:'edge',id:edge.id})
+    }
+  })
+  it('moves the edge hit target with a dragged node',()=>{
+    const network = buildNetwork(nodes.slice(0, 2), [edges[0]])
+    const view={x:0,y:0,scale:1}
+    const edge=network.links[0]
+    const before=pointOnCurve(edge,.5)
+    network.points[0].y+=500
+    expect(locate(network,view,before)).toBeNull()
+    expect(locate(network,view,pointOnCurve(edge,.5))).toEqual({kind:'edge',id:edge.id})
+    expect(locate(network,view,network.points[0])).toEqual({kind:'vertex',id:'0'})
+  })
+})

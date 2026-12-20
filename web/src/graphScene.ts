@@ -1,0 +1,140 @@
+import { controlPoint, pointOnCurve, type buildNetwork, type Camera, type XY, type Vertex } from './graphLayout'
+
+export type Network = ReturnType<typeof buildNetwork>
+export type Hit = { kind: 'vertex' | 'edge'; id: string } | null
+export type Size = { width: number; height: number }
+type Box = { x: number; y: number; w: number; h: number }
+
+export function locate(network:Network,view:Camera,mouse:XY):Hit {
+  const x = (mouse.x-view.x)/view.scale, y=(mouse.y-view.y)/view.scale
+  for (let i=network.points.length-1;i>=0;i--) {
+    const n=network.points[i]
+    if (Math.hypot(n.x-x,n.y-y)<=Math.max(n.radius+3,9/view.scale)) return {kind:'vertex',id:n.id}
+  }
+  let best:Hit=null, distance=6/view.scale
+  for(const link of network.links) {
+    // Orthogonal projection gives the curve parameter because the bend is perpendicular.
+    const {source:a,target:b}=link
+    const dx=b.x-a.x,dy=b.y-a.y
+    const t=((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy)
+    if(t<0 || t>1) continue
+    const p=pointOnCurve(link,t)
+    const d=Math.hypot(p.x-x,p.y-y)-link.width/2
+    if(d<distance) {
+      best={kind:'edge',id:link.id}
+      distance=d
+    }
+  }
+  return best
+}
+
+function overlaps(a:Box,b:Box) {
+  return Math.abs(a.x-b.x)*2 < a.w+b.w && Math.abs(a.y-b.y)*2 < a.h+b.h
+}
+
+function abbreviate(ctx:CanvasRenderingContext2D,name:string,width:number) {
+  if(ctx.measureText(name).width<=width) return name
+  let text=name
+  while(text.length>1 && ctx.measureText(text+'…').width>width) text=text.slice(0,-1)
+  return text.trimEnd()+'…'
+}
+
+export function paint(ctx:CanvasRenderingContext2D, network:Network, view:Camera, size:Size,
+  selected:string[], hover:Hit, labels:boolean, pixelRatio:number) {
+  const {width,height}=size
+  const {scale}=view
+  const {graph,points,links}=network
+  const focus=new Set(selected.filter(id=>graph.hasNode(id)))
+  if(hover?.kind==='vertex' && graph.hasNode(hover.id)) focus.add(hover.id)
+  const lit=new Set(focus)
+  for(const id of focus) graph.forEachNeighbor(id,neighbor=>lit.add(neighbor))
+  if(hover?.kind==='edge' && graph.hasEdge(hover.id)) graph.extremities(hover.id).forEach(id=>lit.add(id))
+  const dim=lit.size>0
+
+  ctx.setTransform(pixelRatio,0,0,pixelRatio,0,0)
+  ctx.fillStyle='#f9fbfe'
+  ctx.fillRect(0,0,width,height)
+  ctx.fillStyle='#dce4ef'
+  ctx.beginPath()
+  for(let x=view.x%22;x<width;x+=22) for(let y=view.y%22;y<height;y+=22) {
+    ctx.moveTo(x+.85,y)
+    ctx.arc(x,y,.85,0,Math.PI*2)
+  }
+  ctx.fill()
+  ctx.save()
+  ctx.translate(view.x,view.y)
+  ctx.scale(scale,scale)
+  for(const link of links) {
+    const {source:a,target:b}=link
+    const c=controlPoint(link)
+    const active=hover?.kind==='edge' && link.id===hover.id
+    const related=focus.has(a.id)||focus.has(b.id)
+    ctx.beginPath()
+    ctx.moveTo(a.x,a.y)
+    ctx.quadraticCurveTo(c.x,c.y,b.x,b.y)
+    ctx.lineWidth=Math.max(.65/scale,link.width)+(active?2:0)
+    ctx.strokeStyle=active?'#204fcd':related?'#6892ee':dim?'#e4eaf3':'#b0c1db'
+    ctx.stroke()
+  }
+  ctx.restore()
+  const visible: (Vertex & {r:number})[]=[]
+  const occupied:Box[]=[]
+  for(const vertex of points) {
+    const {id,type,radius}=vertex
+    const x=view.x+vertex.x*scale,y=view.y+vertex.y*scale,r=radius*scale
+    if(x+r<0||y+r<0||x-r>width||y-r>height) continue
+    visible.push({...vertex,x,y,r})
+    occupied.push({x,y,w:2*r+6,h:2*r+6})
+    const color=type==='buyer'?'#3964ed':'#0caa91'
+    const muted=dim&&!lit.has(id)
+    ctx.beginPath()
+    ctx.arc(x,y,r,0,Math.PI*2)
+    if(r>5) {
+      ctx.lineWidth=focus.has(id)?13:9
+      ctx.strokeStyle=color+(muted?'09':focus.has(id)?'38':'1b')
+      ctx.stroke()
+    }
+    ctx.fillStyle=muted?(type==='buyer'?'#c3d1fa':'#b9e8e1'):color
+    ctx.fill()
+    ctx.lineWidth=Math.min(2,r*.18)
+    ctx.strokeStyle='white'
+    ctx.stroke()
+    if(focus.has(id)||vertex.members?.length) {
+      ctx.beginPath()
+      ctx.arc(x,y,r+4,0,Math.PI*2)
+      ctx.lineWidth=2
+      ctx.strokeStyle=color
+      ctx.stroke()
+    }
+  }
+
+  ctx.textAlign='center'
+  ctx.textBaseline='middle'
+  ctx.lineJoin='round'
+  const rank=(n:Vertex)=> (focus.has(n.id)?200:lit.has(n.id)?100:0) + n.radius
+  visible.sort((a,b)=>rank(b)-rank(a))
+  let placed=0
+  for(const n of visible) {
+    const active=focus.has(n.id)
+    if(!active && (!labels || placed>Math.max(5,width*height/22000) || (dim&&!lit.has(n.id)))) continue
+    const fontSize=n.r>22?13:12
+    ctx.font=(active?'700 ':'580 ')+fontSize+'px "Inter Variable",Inter,system-ui,sans-serif'
+    const name=abbreviate(ctx,n.name,Math.min(width-26,active?340:width<550?110:166))
+    const w=ctx.measureText(name).width+14,h=fontSize+7
+    const dy=n.r+h/2+7, dx=n.r+w/2+6
+    const candidates=[[0,dy],[0,-dy],[dx,0],[-dx,0]]
+    for(const [ox,oy] of candidates) {
+      const x=Math.max(w/2,Math.min(width-w/2,n.x+ox)),y=n.y+oy
+      const box={x,y,w,h}
+      if(y<h/2||y>height-h/2||occupied.some(b=>overlaps(box,b))) continue
+      ctx.lineWidth=5
+      ctx.strokeStyle='#f9fbfe'
+      ctx.strokeText(name,x,y)
+      ctx.fillStyle=active?'#1544bf':'#293c59'
+      ctx.fillText(name,x,y)
+      occupied.push(box)
+      placed++
+      break
+    }
+  }
+}
