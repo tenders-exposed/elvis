@@ -53,7 +53,7 @@
 }
 .account-panel a {
   font-weight: 700;
-  color: rgba(39, 240, 252, 0.75);
+  color: var(--link);
 }
 .account-panel a:hover {
   text-decoration: underline;
@@ -73,10 +73,10 @@
 }
 .account-panel button {
   background: var(--button);
-  color: var(--bg);
+  color: var(--on-accent);
 }
 .account-panel .account-provider {
-  border: 1px solid rgba(255, 255, 255, 0.5);
+  border: 1px solid rgb(var(--fg) / 0.5);
   color: var(--ink);
   margin-top: 12px;
 }
@@ -95,20 +95,20 @@
 }
 .account-panel .danger,
 .account-panel [role="alert"] {
-  color: #ff8a78;
+  color: var(--error-ink);
 }
 .account-panel button.danger {
   background: var(--error);
-  color: var(--bg);
+  color: var(--on-accent);
 }
 .account-panel [role="alert"],
 .account-panel [role="status"] {
   padding: 12px;
-  background: rgba(255, 83, 60, 0.12);
+  background: var(--error-soft);
   border-radius: 4px;
   margin: 12px 0;
 }
 .account-panel [role="status"] {
-  background: rgba(0, 255, 126, 0.1);
-  color: var(--success);
+  background: var(--success-soft);
+  color: var(--success-ink);
 }

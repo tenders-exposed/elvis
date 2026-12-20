@@ -7,10 +7,11 @@ import './styles.css'
 import {createRoot} from 'react-dom/client'
 import {BrowserRouter,Link,NavLink,Route,Routes,useNavigate,useLocation} from 'react-router-dom'
 import {QueryClient,QueryClientProvider,useQueryClient,useQuery} from '@tanstack/react-query'
-import {Network,FolderClosed,CircleHelp,LogOut,UserRound,ArrowUpRight,Trash2,Pencil,Globe2,ChevronRight} from 'lucide-react'
+import {Moon,Sun,Network,FolderClosed,CircleHelp,LogOut,UserRound,ArrowUpRight,Trash2,Pencil,Globe2,ChevronRight} from 'lucide-react'
 import {useState} from 'react'
 import Account from './Account'
 import {api,useSession} from './api'
+import {useTheme} from './theme'
 import {Explorer} from './Explorer'
 import type {Project} from './types'
 import {Button,Modal,Notice} from './ui'
@@ -19,6 +20,7 @@ const client=new QueryClient({defaultOptions:{queries:{retry:1,refetchOnWindowFo
 function Nav(){
  const {data,error}=useSession(),user=data?.user
  const navigate=useNavigate(),cache=useQueryClient(),{pathname}=useLocation()
+ const {theme,toggle}=useTheme(),light=theme==='light'
  const [help,setHelp]=useState(false),[failure,setFailure]=useState('')
  async function logout(){
  try{await api('/account/logout','POST');cache.clear();navigate('/')}catch{setFailure('Sign out failed. Please retry.')}
@@ -27,6 +29,7 @@ function Nav(){
  <Link to="/" className="brand"><img src="/elvis-logo-white.png" alt="Elvis" height="42" style={{height:42,width:"auto"}}/><em>map me tender</em></Link>
  <nav><NavLink to="/" className={pathname==='/'||pathname.startsWith('/network/')&&pathname!='/network/list'||pathname.startsWith('/shared/')?'active':''}><Network/>Explorer</NavLink><NavLink to="/network/list"><FolderClosed/>Projects</NavLink></nav>
  <div className="row ml-auto gap-3">
+ <button className="icon" title={light?'Switch to dark mode':'Switch to light mode'} aria-label={light?'Switch to dark mode':'Switch to light mode'} onClick={toggle}>{light?<Moon size={20}/>:<Sun size={20}/>}</button>
  <button className="icon" title="Explorer guide" aria-label="Explorer guide" onClick={()=>setHelp(true)}><CircleHelp size={20}/></button><span className="divider"/>
  {error?<span role="alert">API offline</span>:user?<><Link className="row user" to="/account"><UserRound/>{user.name}</Link><button className="icon" title="Sign out" aria-label="Sign out" onClick={logout}><LogOut/></button></>:<><Link className="login" to="/account/login">Sign in</Link><Link className="signup" to="/account/new">Create account</Link></>}
  </div></header>

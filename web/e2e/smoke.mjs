@@ -18,6 +18,19 @@ const log=(...a)=>console.log('✓',...a)
  await expect(page.getByText(/48 awards/)).toBeVisible()
  log('explorer opens on sample data (imported is empty)')
  await shot(page,'desktop-overview.png')
+ // theme switch persists across reloads and repaints the graph
+ const html=page.locator('html')
+ const start=await html.getAttribute('data-theme')
+ await page.getByRole('button',{name:/Switch to (light|dark) mode/}).click()
+ const flipped=start==='light'?'dark':'light'
+ await expect(html).toHaveAttribute('data-theme',flipped)
+ await page.reload()
+ await expect(html).toHaveAttribute('data-theme',flipped)
+ await expect(page.getByText(/48 awards/)).toBeVisible()
+ await shot(page,`desktop-${flipped}.png`)
+ await page.getByRole('button',{name:/Switch to (light|dark) mode/}).click()
+ await expect(html).toHaveAttribute('data-theme',start)
+ log('theme switch',start,'→',flipped,'persists after reload')
 
  // filter: keyword
  await page.getByLabel('Keywords').fill('buses')

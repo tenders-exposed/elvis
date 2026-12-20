@@ -2,7 +2,8 @@ import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type Key
 import { Download, Maximize, Minus, Plus, Type } from 'lucide-react'
 import type { GraphNode, GraphEdge } from './types'
 import { buildNetwork, fitView, zoomAt, type XY } from './graphLayout'
-import { locate, paint, type Hit } from './graphScene'
+import { locate, paint, palettes, type Hit } from './graphScene'
+import { useTheme } from './theme'
 import './Graph.css'
 
 type Props = {
@@ -32,6 +33,7 @@ export default function Graph({nodes,edges,selected,onSelect,onEdge}: Props) {
   const pointers=useRef(new Map<number,XY>())
   const gesture=useRef<Gesture|null>(null)
   const [dragging,setDragging]=useState(false)
+  const palette=palettes[useTheme(s=>s.theme)]
 
   useLayoutEffect(()=>{
     const el=canvas.current!
@@ -65,8 +67,8 @@ export default function Graph({nodes,edges,selected,onSelect,onEdge}: Props) {
       el.height=h
     }
     const ctx=el.getContext('2d')
-    if(ctx) paint(ctx,network,view,size,selected,hover,labels,ratio)
-  },[network,view,size,selected,hover,labels])
+    if(ctx) paint(ctx,network,view,size,selected,hover,labels,ratio,palette)
+  },[network,view,size,selected,hover,labels,palette])
 
   function activate(hit:Hit,multi:boolean) {
     if(hit?.kind==='edge') onEdge(hit.id)
@@ -158,7 +160,7 @@ export default function Graph({nodes,edges,selected,onSelect,onEdge}: Props) {
     const image=document.createElement('canvas')
     image.width=size.width*2
     image.height=size.height*2
-    paint(image.getContext('2d')!,network,view,size,selected,null,labels,2)
+    paint(image.getContext('2d')!,network,view,size,selected,null,labels,2,palette)
     image.toBlob(blob=>{
       if(!blob) return
       const link=document.createElement('a')

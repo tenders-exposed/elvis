@@ -3,12 +3,21 @@ import { controlPoint, pointOnCurve, type buildNetwork, type Camera, type XY, ty
 export type Network = ReturnType<typeof buildNetwork>
 
 // Elvis 1 network colours: magenta buyers, cyan bidders, grey links on #1a1a1c.
-export const palette = {
-  background: '#1a1a1c', grid: '#26262a', halo: '#1a1a1c',
-  buyer: '#f0308e', supplier: '#27f0fc', buyerMuted: '#4a2236', supplierMuted: '#1d4a4e',
-  link: 'rgba(192,192,192,.22)', linkDim: 'rgba(192,192,192,.06)', linkRelated: 'rgba(255,255,255,.55)', linkActive: '#ffffff',
-  label: 'rgba(255,255,255,.85)', labelActive: '#ffffff',
+export const palettes = {
+  dark: {
+    background: '#1a1a1c', grid: '#26262a', halo: '#1a1a1c', glow: 1,
+    buyer: '#f0308e', supplier: '#27f0fc', buyerMuted: '#4a2236', supplierMuted: '#1d4a4e',
+    link: 'rgba(192,192,192,.22)', linkDim: 'rgba(192,192,192,.06)', linkRelated: 'rgba(255,255,255,.55)', linkActive: '#ffffff',
+    label: 'rgba(255,255,255,.85)', labelActive: '#ffffff',
+  },
+  light: {
+    background: '#f7f7f8', grid: '#e2e2e7', halo: '#f7f7f8', glow: .45,
+    buyer: '#e0247f', supplier: '#14b9c5', buyerMuted: '#f5d0e2', supplierMuted: '#c8eef1',
+    link: 'rgba(26,26,28,.16)', linkDim: 'rgba(26,26,28,.05)', linkRelated: 'rgba(26,26,28,.5)', linkActive: '#1a1a1c',
+    label: 'rgba(26,26,28,.85)', labelActive: '#1a1a1c',
+  },
 }
+export type Palette = typeof palettes.dark
 export type Hit = { kind: 'vertex' | 'edge'; id: string } | null
 export type Size = { width: number; height: number }
 type Box = { x: number; y: number; w: number; h: number }
@@ -48,7 +57,7 @@ function abbreviate(ctx:CanvasRenderingContext2D,name:string,width:number) {
 }
 
 export function paint(ctx:CanvasRenderingContext2D, network:Network, view:Camera, size:Size,
-  selected:string[], hover:Hit, labels:boolean, pixelRatio:number) {
+  selected:string[], hover:Hit, labels:boolean, pixelRatio:number, palette:Palette=palettes.dark) {
   const {width,height}=size
   const {scale}=view
   const {graph,points,links}=network
@@ -104,7 +113,7 @@ export function paint(ctx:CanvasRenderingContext2D, network:Network, view:Camera
     }
     ctx.fillStyle=muted?(type==='buyer'?palette.buyerMuted:palette.supplierMuted):color
     ctx.shadowColor=muted?'transparent':color
-    ctx.shadowBlur=muted?0:Math.min(18,r*.9)
+    ctx.shadowBlur=muted?0:Math.min(18,r*.9)*palette.glow
     ctx.fill()
     ctx.shadowBlur=0
     if(focus.has(id)||vertex.members?.length) {
