@@ -3,7 +3,7 @@
   height: 100%;
   position: relative;
   overflow: hidden;
-  background: #f9fbfe;
+  background: #1a1a1c;
 }
 .elvis-graph canvas {
   display:block;
@@ -21,10 +21,10 @@
   align-items:center;
   gap:2px;
   padding:4px;
-  border-radius:11px;
-  border:1px solid #dfe5ef;
-  background:white;
-  box-shadow:0 2px 6px #2037620a,0 5px 16px #2037620a;
+  border-radius:3px;
+  border:1px solid #2f2f35;
+  background:#141416;
+  box-shadow:0 4px 18px rgba(0,0,0,.5);
 }
 .graph-controls button {
   display:grid;
@@ -32,20 +32,20 @@
   cursor:pointer;
   background:transparent;
   padding:0;
-  color:#425370;
+  color:rgba(255,255,255,.6);
   border:0;
-  border-radius:7px;
+  border-radius:2px;
   width:34px;
   height:34px;
 }
 .graph-controls button[aria-pressed=true], .graph-controls button:hover {
-  background:#edf3ff;
-  color:#305ce8;
+  background:rgba(39,240,252,.12);
+  color:#27f0fc;
 }
 .graph-controls span {
   width:1px;
   height:20px;
-  background:#e2e8f0;
+  background:#2f2f35;
   margin:0 3px;
 }
 .graph-controls button svg {

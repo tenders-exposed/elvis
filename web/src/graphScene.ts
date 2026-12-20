@@ -1,6 +1,14 @@
 import { controlPoint, pointOnCurve, type buildNetwork, type Camera, type XY, type Vertex } from './graphLayout'
 
 export type Network = ReturnType<typeof buildNetwork>
+
+// Elvis 1 network colours: magenta buyers, cyan bidders, grey links on #1a1a1c.
+export const palette = {
+  background: '#1a1a1c', grid: '#26262a', halo: '#1a1a1c',
+  buyer: '#f0308e', supplier: '#27f0fc', buyerMuted: '#4a2236', supplierMuted: '#1d4a4e',
+  link: 'rgba(192,192,192,.22)', linkDim: 'rgba(192,192,192,.06)', linkRelated: 'rgba(255,255,255,.55)', linkActive: '#ffffff',
+  label: 'rgba(255,255,255,.85)', labelActive: '#ffffff',
+}
 export type Hit = { kind: 'vertex' | 'edge'; id: string } | null
 export type Size = { width: number; height: number }
 type Box = { x: number; y: number; w: number; h: number }
@@ -52,9 +60,9 @@ export function paint(ctx:CanvasRenderingContext2D, network:Network, view:Camera
   const dim=lit.size>0
 
   ctx.setTransform(pixelRatio,0,0,pixelRatio,0,0)
-  ctx.fillStyle='#f9fbfe'
+  ctx.fillStyle=palette.background
   ctx.fillRect(0,0,width,height)
-  ctx.fillStyle='#dce4ef'
+  ctx.fillStyle=palette.grid
   ctx.beginPath()
   for(let x=view.x%22;x<width;x+=22) for(let y=view.y%22;y<height;y+=22) {
     ctx.moveTo(x+.85,y)
@@ -73,7 +81,7 @@ export function paint(ctx:CanvasRenderingContext2D, network:Network, view:Camera
     ctx.moveTo(a.x,a.y)
     ctx.quadraticCurveTo(c.x,c.y,b.x,b.y)
     ctx.lineWidth=Math.max(.65/scale,link.width)+(active?2:0)
-    ctx.strokeStyle=active?'#204fcd':related?'#6892ee':dim?'#e4eaf3':'#b0c1db'
+    ctx.strokeStyle=active?palette.linkActive:related?palette.linkRelated:dim?palette.linkDim:palette.link
     ctx.stroke()
   }
   ctx.restore()
@@ -85,7 +93,7 @@ export function paint(ctx:CanvasRenderingContext2D, network:Network, view:Camera
     if(x+r<0||y+r<0||x-r>width||y-r>height) continue
     visible.push({...vertex,x,y,r})
     occupied.push({x,y,w:2*r+6,h:2*r+6})
-    const color=type==='buyer'?'#3964ed':'#0caa91'
+    const color=type==='buyer'?palette.buyer:palette.supplier
     const muted=dim&&!lit.has(id)
     ctx.beginPath()
     ctx.arc(x,y,r,0,Math.PI*2)
@@ -94,11 +102,11 @@ export function paint(ctx:CanvasRenderingContext2D, network:Network, view:Camera
       ctx.strokeStyle=color+(muted?'09':focus.has(id)?'38':'1b')
       ctx.stroke()
     }
-    ctx.fillStyle=muted?(type==='buyer'?'#c3d1fa':'#b9e8e1'):color
+    ctx.fillStyle=muted?(type==='buyer'?palette.buyerMuted:palette.supplierMuted):color
+    ctx.shadowColor=muted?'transparent':color
+    ctx.shadowBlur=muted?0:Math.min(18,r*.9)
     ctx.fill()
-    ctx.lineWidth=Math.min(2,r*.18)
-    ctx.strokeStyle='white'
-    ctx.stroke()
+    ctx.shadowBlur=0
     if(focus.has(id)||vertex.members?.length) {
       ctx.beginPath()
       ctx.arc(x,y,r+4,0,Math.PI*2)
@@ -118,7 +126,7 @@ export function paint(ctx:CanvasRenderingContext2D, network:Network, view:Camera
     const active=focus.has(n.id)
     if(!active && (!labels || placed>Math.max(5,width*height/22000) || (dim&&!lit.has(n.id)))) continue
     const fontSize=n.r>22?13:12
-    ctx.font=(active?'700 ':'580 ')+fontSize+'px "Inter Variable",Inter,system-ui,sans-serif'
+    ctx.font=(active?'700 ':'400 ')+(fontSize+1)+'px "Roboto Condensed",Arial,sans-serif'
     const name=abbreviate(ctx,n.name,Math.min(width-26,active?340:width<550?110:166))
     const w=ctx.measureText(name).width+14,h=fontSize+7
     const dy=n.r+h/2+7, dx=n.r+w/2+6
@@ -128,9 +136,9 @@ export function paint(ctx:CanvasRenderingContext2D, network:Network, view:Camera
       const box={x,y,w,h}
       if(y<h/2||y>height-h/2||occupied.some(b=>overlaps(box,b))) continue
       ctx.lineWidth=5
-      ctx.strokeStyle='#f9fbfe'
+      ctx.strokeStyle=palette.halo
       ctx.strokeText(name,x,y)
-      ctx.fillStyle=active?'#1544bf':'#293c59'
+      ctx.fillStyle=active?palette.labelActive:palette.label
       ctx.fillText(name,x,y)
       occupied.push(box)
       placed++

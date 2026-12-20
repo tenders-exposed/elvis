@@ -1,4 +1,8 @@
-import '@fontsource-variable/inter'
+import '@fontsource/playfair-display/400.css'
+import '@fontsource/playfair-display/400-italic.css'
+import '@fontsource/playfair-display/700.css'
+import '@fontsource/roboto-condensed/400.css'
+import '@fontsource/roboto-condensed/700.css'
 import './styles.css'
 import {createRoot} from 'react-dom/client'
 import {BrowserRouter,Link,NavLink,Route,Routes,useNavigate,useLocation} from 'react-router-dom'
@@ -20,7 +24,7 @@ function Nav(){
  try{await api('/account/logout','POST');cache.clear();navigate('/')}catch{setFailure('Sign out failed. Please retry.')}
  }
  return <><header>
- <Link to="/" className="brand"><img src="/mark.svg" alt="" width="34"/>elvis</Link>
+ <Link to="/" className="brand"><img src="/elvis-logo-white.png" alt="Elvis" height="42" style={{height:42,width:"auto"}}/><em>map me tender</em></Link>
  <nav><NavLink to="/" className={pathname==='/'||pathname.startsWith('/network/')&&pathname!='/network/list'||pathname.startsWith('/shared/')?'active':''}><Network/>Explorer</NavLink><NavLink to="/network/list"><FolderClosed/>Projects</NavLink></nav>
  <div className="row ml-auto gap-3">
  <button className="icon" title="Explorer guide" aria-label="Explorer guide" onClick={()=>setHelp(true)}><CircleHelp size={20}/></button><span className="divider"/>
