@@ -1,6 +1,6 @@
 import {locate} from './graphScene'
 import { describe, expect, it } from 'vitest'
-import { buildNetwork, fitView, focusView, pointOnCurve, zoomAt } from './graphLayout'
+import { buildNetwork, easeInOut, fitView, focusView, pointOnCurve, tweenView, zoomAt } from './graphLayout'
 import type { GraphNode, GraphEdge } from './types'
 
 const nodes: GraphNode[] = Array.from({ length: 16 }, (_, i) => ({
@@ -111,5 +111,25 @@ describe('focusView',()=>{
   const v=focusView([pt(0,0),pt(200,0)],{x:0,y:0,scale:1},1000,600,400)
   const left=-10*v.scale+v.x,right=210*v.scale+v.x
   expect(left).toBeGreaterThanOrEqual(400);expect(right).toBeLessThanOrEqual(1000)
+ })
+})
+
+describe('tweenView',()=>{
+ const from={x:0,y:0,scale:1},to={x:-300,y:-100,scale:4}
+ it('eases in and out between 0 and 1',()=>{
+  expect([easeInOut(0),easeInOut(.5),easeInOut(1)]).toEqual([0,.5,1])
+  expect(easeInOut(.1)).toBeLessThan(.1);expect(easeInOut(.9)).toBeGreaterThan(.9)
+ })
+ it('starts and ends on the given cameras',()=>{
+  expect(tweenView(from,to,0,800,600)).toEqual(from)
+  const end=tweenView(from,to,1,800,600)
+  expect(end.scale).toBeCloseTo(4);expect(end.x).toBeCloseTo(-300);expect(end.y).toBeCloseTo(-100)
+ })
+ it('zooms at a steady rate and moves the world point at the centre in a straight line',()=>{
+  const mid=tweenView(from,to,.5,800,600)
+  expect(mid.scale).toBeCloseTo(2)
+  const centre=(v:{x:number,y:number,scale:number})=>({x:(400-v.x)/v.scale,y:(300-v.y)/v.scale})
+  const a=centre(from),b=centre(to),m=centre(mid)
+  expect(m.x).toBeCloseTo((a.x+b.x)/2);expect(m.y).toBeCloseTo((a.y+b.y)/2)
  })
 })

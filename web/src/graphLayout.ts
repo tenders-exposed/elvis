@@ -82,6 +82,19 @@ export function focusView(points: Vertex[], view: Camera, width: number, height:
   return { ...fitted, x: fitted.x + inset }
 }
 
+export const easeInOut=(t:number)=>t<.5?4*t*t*t:1-(-2*t+2)**3/2
+
+/** Camera part-way (t from 0 to 1) from one view to another: the zoom changes at a
+ *  steady rate and the world point at the canvas centre travels in a straight line. */
+export function tweenView(from: Camera, to: Camera, t: number, width: number, height: number): Camera {
+  if (t <= 0) return from
+  const centre = (v: Camera) => ({ x: (width/2 - v.x)/v.scale, y: (height/2 - v.y)/v.scale })
+  const a = centre(from), b = centre(to)
+  const scale = from.scale * (to.scale/from.scale) ** t
+  const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t
+  return { scale, x: width/2 - x*scale, y: height/2 - y*scale }
+}
+
 export function zoomAt(view: Camera, anchor: XY, factor: number) {
   const scale = Math.max(.001,Math.min(10,view.scale*factor))
   return {scale, x:anchor.x+(view.x-anchor.x)*scale/view.scale, y:anchor.y+(view.y-anchor.y)*scale/view.scale}

@@ -1,8 +1,8 @@
-import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type KeyboardEvent, type Ref } from 'react'
+import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type KeyboardEvent, type Ref } from 'react'
 import { Download, Maximize, Minus, Plus, Type } from 'lucide-react'
 import type { GraphNode, GraphEdge, Settings } from './types'
 import { defaultSettings } from './draft'
-import { buildNetwork, fitView, focusView, zoomAt, type Vertex, type XY } from './graphLayout'
+import { buildNetwork, easeInOut, fitView, focusView, tweenView, zoomAt, type Vertex, type XY } from './graphLayout'
 import { locate, paint, palettes, type Hit } from './graphScene'
 import { useTheme } from './theme'
 import './Graph.css'
@@ -48,6 +48,10 @@ export default function Graph({nodes,edges,selected,onSelect,onEdge,settings=def
   const gesture=useRef<Gesture|null>(null)
   const [dragging,setDragging]=useState(false)
   const palette=palettes[useTheme(s=>s.theme)]
+  // An animated camera move in progress (the sidebar's crosshair); any user gesture stops it.
+  const flight=useRef<number|null>(null)
+  const land=()=>{if(flight.current!=null){cancelAnimationFrame(flight.current);flight.current=null}}
+  useEffect(()=>land,[])
 
   useLayoutEffect(()=>{
     const el=canvas.current!
@@ -58,6 +62,7 @@ export default function Graph({nodes,edges,selected,onSelect,onEdge,settings=def
     observer.observe(el)
     function wheel(event:WheelEvent) {
       event.preventDefault()
+      land()
       const unit=event.deltaMode===0?1:16
       const factor=Math.exp(Math.max(-.5,Math.min(.5,-event.deltaY*unit*.002)))
       setView(v=>zoomAt(v,{x:event.offsetX,y:event.offsetY},factor))
@@ -69,6 +74,7 @@ export default function Graph({nodes,edges,selected,onSelect,onEdge,settings=def
     }
   },[])
   useLayoutEffect(()=>{
+    land()
     setView(fitView(network.points,size.width,size.height))
     setHover(null)
   },[network,size])
@@ -93,6 +99,7 @@ export default function Graph({nodes,edges,selected,onSelect,onEdge,settings=def
     return {x:e.clientX-rect.left,y:e.clientY-rect.top}
   }
   function down(e:PointerEvent<HTMLCanvasElement>) {
+    land()
     if(e.button!==0) return
     e.currentTarget.setPointerCapture(e.pointerId)
     const start=position(e)
@@ -148,9 +155,11 @@ export default function Graph({nodes,edges,selected,onSelect,onEdge,settings=def
       activate(action.hit,e.shiftKey||e.metaKey||e.ctrlKey)
   }
   function fit() {
+    land()
     setView(fitView(network.points,size.width,size.height))
   }
   function zoom(factor:number) {
+    land()
     setView(v=>zoomAt(v,{x:size.width/2,y:size.height/2},factor))
   }
   function keydown(e:KeyboardEvent) {
@@ -196,7 +205,16 @@ export default function Graph({nodes,edges,selected,onSelect,onEdge,settings=def
   }
   function focus(ids:string[],inset=0) {
     const points=ids.map(id=>network.byId.get(id)).filter((p):p is Vertex=>!!p)
-    setView(v=>focusView(points,v,size.width,size.height,Math.min(inset,size.width*.7)))
+    land()
+    const from=view,to=focusView(points,from,size.width,size.height,Math.min(inset,size.width*.7))
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches) return setView(to)
+    const start=performance.now(),duration=750
+    const step=(now:number)=>{
+      const t=Math.min(1,(now-start)/duration)
+      setView(tweenView(from,to,easeInOut(t),size.width,size.height))
+      flight.current=t<1?requestAnimationFrame(step):null
+    }
+    flight.current=requestAnimationFrame(step)
   }
   useImperativeHandle(ref,()=>({exportPng,fit,zoom,focus,size:()=>size}))
   const edge=hover?.kind==='edge'?network.links.find(l=>l.id===hover.id):null
