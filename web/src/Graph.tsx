@@ -1,6 +1,7 @@
-import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type KeyboardEvent } from 'react'
+import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type KeyboardEvent, type Ref } from 'react'
 import { Download, Maximize, Minus, Plus, Type } from 'lucide-react'
-import type { GraphNode, GraphEdge } from './types'
+import type { GraphNode, GraphEdge, Settings } from './types'
+import { defaultSettings } from './draft'
 import { buildNetwork, fitView, zoomAt, type XY } from './graphLayout'
 import { locate, paint, palettes, type Hit } from './graphScene'
 import { useTheme } from './theme'
@@ -12,6 +13,17 @@ type Props = {
   selected:string[]
   onSelect:(id:string|null,multi:boolean)=>void
   onEdge:(id:string)=>void
+  settings?:Settings
+  /** false hides the built-in zoom/label/download bar, for pages with their own controls */
+  controls?:boolean
+  ref?:Ref<GraphHandle>
+}
+export type GraphHandle = {
+  /** Paints the whole network, fitted, into a width × height PNG and downloads it. */
+  exportPng:(width:number,height:number)=>void
+  fit:()=>void
+  zoom:(factor:number)=>void
+  size:()=>{width:number,height:number}
 }
 
 type Gesture = { start: XY; hit: Hit; dragged: boolean }
@@ -22,11 +34,11 @@ function distance(a:XY,b:XY) {
   return Math.hypot(a.x-b.x,a.y-b.y)
 }
 
-export default function Graph({nodes,edges,selected,onSelect,onEdge}: Props) {
+export default function Graph({nodes,edges,selected,onSelect,onEdge,settings=defaultSettings,controls=true,ref}: Props) {
   const canvas=useRef<HTMLCanvasElement>(null)
   const [size,setSize]=useState({width:0,height:0})
   const portrait=size.width<size.height*.95
-  const network=useMemo(()=>buildNetwork(nodes,edges,portrait),[nodes,edges,portrait])
+  const network=useMemo(()=>buildNetwork(nodes,edges,portrait,settings),[nodes,edges,portrait,settings])
   const [view,setView]=useState({x:0,y:0,scale:1})
   const [labels,setLabels]=useState(true)
   const [hover,setHover]=useState<Hit>(null)
@@ -156,11 +168,7 @@ export default function Graph({nodes,edges,selected,onSelect,onEdge}: Props) {
     else return
     e.preventDefault()
   }
-  function download() {
-    const image=document.createElement('canvas')
-    image.width=size.width*2
-    image.height=size.height*2
-    paint(image.getContext('2d')!,network,view,size,selected,null,labels,2,palette)
+  function save(image:HTMLCanvasElement) {
     image.toBlob(blob=>{
       if(!blob) return
       const link=document.createElement('a')
@@ -170,6 +178,21 @@ export default function Graph({nodes,edges,selected,onSelect,onEdge}: Props) {
       setTimeout(()=>URL.revokeObjectURL(link.href),1000)
     })
   }
+  function download() {
+    const image=document.createElement('canvas')
+    image.width=size.width*2
+    image.height=size.height*2
+    paint(image.getContext('2d')!,network,view,size,selected,null,labels,2,palette)
+    save(image)
+  }
+  function exportPng(width:number,height:number) {
+    const image=document.createElement('canvas')
+    image.width=width
+    image.height=height
+    paint(image.getContext('2d')!,network,fitView(network.points,width,height),{width,height},selected,null,labels,1,palette)
+    save(image)
+  }
+  useImperativeHandle(ref,()=>({exportPng,fit,zoom,size:()=>size}))
   const edge=hover?.kind==='edge'?network.links.find(l=>l.id===hover.id):null
   const title=edge?edge.source.name+' → '+edge.target.name:hover?network.byId.get(hover.id)?.name:undefined
   return <div className="elvis-graph">
@@ -181,13 +204,13 @@ export default function Graph({nodes,edges,selected,onSelect,onEdge}: Props) {
       onPointerLeave={()=>{if(!gesture.current) setHover(null)}}
       onKeyDown={keydown} onBlur={()=>setHover(null)} />
     <span className="graph-announcement" aria-live="polite">{title}</span>
-    <div className="graph-controls" role="group" aria-label="Network controls">
+    {controls&&<div className="graph-controls" role="group" aria-label="Network controls">
       <button type="button" aria-label="Download network image" title="Download PNG" onClick={download}><Download/></button>
       <button type="button" aria-label="Show labels" title={labels?'Hide labels':'Show labels'} aria-pressed={labels} onClick={()=>setLabels(!labels)}><Type/></button>
       <span/>
       <button type="button" aria-label="Zoom out" title="Zoom out" onClick={()=>zoom(.8)}><Minus/></button>
       <button type="button" aria-label="Zoom in" title="Zoom in" onClick={()=>zoom(1.25)}><Plus/></button>
       <button type="button" aria-label="Fit network" title="Fit network" onClick={fit}><Maximize/></button>
-    </div>
+    </div>}
   </div>
 }

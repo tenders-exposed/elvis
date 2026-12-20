@@ -12,7 +12,7 @@ import {useState} from 'react'
 import Account from './Account'
 import {api,useSession} from './api'
 import {useTheme} from './theme'
-import {Explorer} from './Explorer'
+import NetworkPage from './network/NetworkPage'
 import Welcome from './pages/Welcome'
 import QueryBuilder from './pages/QueryBuilder'
 import {About,Contact,Gallery,Terms} from './pages/Static'
@@ -60,7 +60,7 @@ function App(){
  return <><Nav/><Routes>
  <Route path="/" element={<Welcome/>}/>
  <Route path="/network/new" element={<QueryBuilder key={useLocation().search}/>}/>
- {['/network/view','/network/:id','/shared/:token'].map(path=><Route key={path} path={path} element={<Explorer key={pathname}/>}/>)}
+ {['/network/view','/network/:id','/shared/:token'].map(path=><Route key={path} path={path} element={<NetworkPage key={pathname}/>}/>)}
  <Route path="/network/list" element={<Projects/>}/><Route path="/account/*" element={<Account/>}/>
  <Route path="/about" element={<About/>}/><Route path="/contact" element={<Contact/>}/><Route path="/terms-conditions" element={<Terms/>}/><Route path="/gallery" element={<Gallery/>}/>
  {['/features','/examples'].map(path=><Route key={path} path={path} element={<Navigate to="/about" replace/>}/>)}

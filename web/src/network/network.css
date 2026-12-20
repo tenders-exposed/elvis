@@ -1,0 +1,46 @@
+/* Full-screen network page, after the Elvis 1 network/show layout */
+.network-page { position: relative; flex: 1; height: calc(100dvh - var(--header)); min-height: 360px; overflow: hidden; background: var(--bg); }
+.net-canvas { position: absolute; inset: 0; }
+.net-canvas .empty { height: 100%; display: grid; place-content: center; justify-items: center; gap: 10px; text-align: center; color: var(--muted); padding: 20px; }
+.net-canvas .empty h2 { color: var(--ink); font-size: 28px; }
+
+.net-title { position: absolute; top: 14px; left: 16px; max-width: min(520px, calc(100% - 90px)); padding: 12px 16px; z-index: 2;
+  background: color-mix(in srgb, var(--chrome) 88%, transparent); border: 1px solid var(--line); border-radius: 4px; backdrop-filter: blur(6px); }
+.net-title h1 { font-size: 24px; font-weight: 700; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.net-title small { color: var(--muted); font-size: 13px; }
+.btn-small { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid rgb(var(--fg) / .5); border-radius: 2px;
+  color: var(--ink); font-weight: 700; font-size: 14px; text-decoration: none; }
+.btn-small:hover { border-color: var(--ink); color: var(--ink); background: rgb(var(--fg) / .05); }
+.wrap { flex-wrap: wrap; }
+
+.net-controls { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); z-index: 2; display: grid; gap: 2px; padding: 4px;
+  background: var(--chrome); border: 1px solid var(--line); border-radius: 3px; box-shadow: 0 4px 18px rgba(0,0,0,.35); }
+.net-controls button { position: relative; display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 2px;
+  background: transparent; color: rgb(var(--fg) / .65); cursor: pointer; }
+.net-controls button svg { width: 19px; height: 19px; }
+.net-controls button:hover, .net-controls button:focus-visible { color: var(--accent); background: rgb(var(--fg) / .06); }
+.net-controls button::after { content: attr(data-tip); position: absolute; right: calc(100% + 10px); top: 50%; transform: translateY(-50%); white-space: nowrap;
+  padding: 4px 8px; border-radius: 2px; background: var(--ink); color: var(--bg); font-size: 12.5px; font-weight: 700; opacity: 0; pointer-events: none; transition: opacity .12s; }
+.net-controls button:hover::after, .net-controls button:focus-visible::after { opacity: 1; }
+
+.info-box { position: absolute; left: 16px; bottom: 16px; z-index: 3; width: min(380px, calc(100% - 32px)); padding: 16px 18px; display: grid; gap: 10px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 8px 30px rgba(0,0,0,.4); }
+.info-box .close { position: absolute; top: 8px; right: 8px; }
+.info-box h3 { font-size: 20px; line-height: 1.25; padding-right: 26px; }
+.info-box h3 .dot { display: inline-block; margin-right: 7px; vertical-align: 2px; }
+.info-box .arrow { color: var(--muted); }
+.info-stats { display: grid; grid-template-columns: repeat(3, auto); gap: 4px 18px; justify-content: start; }
+.info-stats dt { color: var(--muted); font-size: 12px; }
+.info-stats dd { font-family: var(--serif); font-size: 20px; }
+.info-box .members { color: rgb(var(--fg) / .75); font-size: 13.5px; max-height: 90px; overflow: auto; }
+
+.tour img { width: 100%; height: auto; border-radius: 3px; background: #1a1a1c; }
+
+@media (max-width: 760px) {
+  .net-title { top: 10px; left: 10px; padding: 10px 12px; max-width: calc(100% - 76px); }
+  .net-title h1 { font-size: 19px; }
+  .net-controls { right: 10px; }
+  .net-controls button { width: 36px; height: 36px; }
+  .info-box { left: 10px; bottom: 10px; width: calc(100% - 20px); }
+  .info-stats dd { font-size: 17px; }
+}
