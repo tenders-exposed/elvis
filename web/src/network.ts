@@ -24,6 +24,17 @@ function tally(item:Tally<{value:number,count:number}>,award:Award){
  if(award.value==null)item.unknown++;else item.value+=award.value
  for(const flag of award.flags??[])if(!item.flags.includes(flag))item.flags.push(flag)
 }
+/** Hides actors under a minimum (contracts, or money when dots are sized by money), their
+ *  connections, and actors that are left without any. `hidden` counts the actors hidden. */
+export function threshold(network:ReturnType<typeof project>,min:number,measure:'count'|'value'){
+ if(!(min>0))return {...network,hidden:0}
+ const big=new Set(network.nodes.filter(n=>(measure==='count'?n.count:n.value)>=min).map(n=>n.id))
+ const edges=network.edges.filter(e=>big.has(e.source)&&big.has(e.target))
+ const linked=new Set(edges.flatMap(e=>[e.source,e.target]))
+ const nodes=network.nodes.filter(n=>linked.has(n.id))
+ return {...network,nodes,edges,hidden:network.nodes.length-nodes.length}
+}
+
 export function csv(rows:Award[]){
  const quote=(v:unknown)=>'"'+String(v??'').replace(/^(?=\s*[=+@-])/,"'").replaceAll('"','""')+'"'
  return [['Award ID','Tender ID','Title','Date','Country','CPV','Category','Buyer','Supplier','EUR','Red flags','Synthetic'],...rows.map(r=>[r.id,r.tenderId,r.title,r.date,r.country,r.cpv,r.cpvName,r.buyer.name,r.supplier.name,r.value,flagNames([r]).join('; '),r.synthetic])].map(r=>r.map(quote).join(',')).join('\r\n')

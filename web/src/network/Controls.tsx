@@ -1,10 +1,10 @@
 import type {ReactNode} from 'react'
-import {CircleHelp,Cog,Combine,ImageDown,Link2,Maximize,Minus,Plus} from 'lucide-react'
+import {CircleHelp,Cog,Combine,ImageDown,Link2,Maximize,Minus,Plus,SlidersHorizontal} from 'lucide-react'
 
-export type Control='link'|'physics'|'fit'|'merge'|'export'|'tour'|'zoom-in'|'zoom-out'
+export type Control='link'|'physics'|'fit'|'threshold'|'merge'|'export'|'tour'|'zoom-in'|'zoom-out'
 const ITEMS:[Control,string,ReactNode][]=[
  ['link','Get link',<Link2/>],['physics','Stop movement',<Cog/>],['fit','Fit network',<Maximize/>],['zoom-in','Zoom in',<Plus/>],['zoom-out','Zoom out',<Minus/>],
- ['merge','Merge nodes',<Combine/>],['export','Export image',<ImageDown/>],['tour','Tour',<CircleHelp/>],
+ ['threshold','Threshold',<SlidersHorizontal/>],['merge','Merge nodes',<Combine/>],['export','Export image',<ImageDown/>],['tour','Tour',<CircleHelp/>],
 ]
 
 /** Vertical icon stack at the right edge, after the Elvis 1 #network-controls. */

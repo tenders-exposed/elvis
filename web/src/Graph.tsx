@@ -2,7 +2,7 @@ import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'reac
 import { DataSet, Network, type IdType } from 'vis-network/standalone'
 import type { GraphNode, GraphEdge, Settings } from './types'
 import { defaultSettings } from './draft'
-import { BACKGROUND, dense, visEdges, visNodes, visOptions } from './visGraph'
+import { BACKGROUND, FLAGGED, dense, fitView, visEdges, visNodes, visOptions, type Range } from './visGraph'
 import type { LayoutMessage } from './layout'
 import { useTheme } from './theme'
 import './Graph.css'
@@ -16,6 +16,8 @@ type Props = {
   onSelect:(id:string|null,multi:boolean)=>void
   onEdge:(id:string)=>void
   settings?:Settings
+  /** Width in px of the panels covering the canvas on its left: fits keep the network beside them. */
+  inset?:()=>number
   ref?:Ref<GraphHandle>
 }
 export type GraphHandle = {
@@ -41,7 +43,7 @@ type Body = { body:{ nodes:Record<string,{x:number,y:number}|undefined> } }
 type Info = { ms:number, iterations:number, nodes:number, edges:number }
 
 /** The network, drawn by vis.js with Elvis 1's options (app/controllers/network/show.js). */
-export default function Graph({nodes,edges,selected,edge,onSelect,onEdge,settings=defaultSettings,ref}: Props) {
+export default function Graph({nodes,edges,selected,edge,onSelect,onEdge,settings=defaultSettings,inset,ref}: Props) {
   const box=useRef<HTMLDivElement>(null)
   const vis=useRef<Network|null>(null)
   const theme=useTheme(s=>s.theme)
@@ -64,8 +66,25 @@ export default function Graph({nodes,edges,selected,edge,onSelect,onEdge,setting
     stopWorker()
     if(moving.current) vis.current?.setOptions({physics:{enabled:true}})
   }
-  const handlers=useRef({onSelect,onEdge})
-  handlers.current={onSelect,onEdge}
+  const handlers=useRef({onSelect,onEdge,inset})
+  handlers.current={onSelect,onEdge,inset}
+  const edgeSet=useRef<DataSet<object>|null>(null)
+  /** vis's fit, into the canvas the panels leave visible: all nodes, or these. */
+  function fitVisible(ids?:string[],animation=false) {
+    const network=vis.current
+    if(!network) return
+    const range:Range={minX:Infinity,maxX:-Infinity,minY:Infinity,maxY:-Infinity}
+    for(const id of ids??Object.keys(network.getPositions())) {
+      const box=network.getBoundingBox(id)
+      if(!box) continue
+      range.minX=Math.min(range.minX,box.left); range.maxX=Math.max(range.maxX,box.right)
+      range.minY=Math.min(range.minY,box.top); range.maxY=Math.max(range.maxY,box.bottom)
+    }
+    if(!Number.isFinite(range.minX)) return
+    const {width,height}=size()
+    const panels=Math.min(handlers.current.inset?.()??0,width*.7)
+    network.moveTo({...fitView(range,width,height,panels),animation})
+  }
 
   useEffect(()=>{
     const network=new Network(box.current!,{nodes:new DataSet<object>([]),edges:new DataSet<object>([])},visOptions(useTheme.getState().theme))
@@ -84,6 +103,7 @@ export default function Graph({nodes,edges,selected,edge,onSelect,onEdge,setting
       clearTimeout(settle.current)
       settle.current=window.setTimeout(freeze,SETTLE_MS)
       setProgress(100)
+      fitVisible()
       setInfo({ms:Math.ceil(performance.now()-started),iterations:total,
         nodes:Object.keys(network.getPositions()).length,edges:count.current})
     })
@@ -114,7 +134,8 @@ export default function Graph({nodes,edges,selected,edge,onSelect,onEdge,setting
     const large=edges.length>LARGE
     const options=visOptions(theme,large,dense(nodes.length,edges.length))
     network.setOptions({physics:{enabled:!large,barnesHut:options.physics.barnesHut},edges:{smooth:options.edges.smooth}})
-    network.setData({nodes:new DataSet<object>(visNodes(nodes,settings)),edges:new DataSet<object>(visEdges(edges,settings))})
+    edgeSet.current=new DataSet<object>(visEdges(edges,settings,useTheme.getState().theme))
+    network.setData({nodes:new DataSet<object>(visNodes(nodes,settings)),edges:edgeSet.current})
     if(!large) return
     // vis has placed the nodes; its stabilization continues from there in the worker, in vis's node
     // and edge order, so that the result is the one vis would reach.
@@ -144,7 +165,7 @@ export default function Graph({nodes,edges,selected,edge,onSelect,onEdge,setting
       if(m.kind==='progress') setProgress(Math.min(99,Math.round(m.done/m.total*100)))
       else if(m.kind==='stabilized') {
         apply(m.x,m.y)
-        network.fit()
+        fitVisible()
         setProgress(100)
         setInfo({ms:Math.ceil(performance.now()-started),iterations:m.iterations,nodes:ids.length,edges:edges.length})
         job.phase='live'
@@ -171,6 +192,7 @@ export default function Graph({nodes,edges,selected,edge,onSelect,onEdge,setting
     painted.current=theme
     const {nodes,edges}=visOptions(theme)
     vis.current?.setOptions({nodes:{font:nodes.font},edges:{color:edges.color,font:edges.font}})
+    edgeSet.current?.update(edgeSet.current.get({filter:e=>'color' in e&&!!(e as {color?:object}).color}).map(e=>({...e,color:{...FLAGGED[theme]}})))
   },[theme])
 
   useEffect(()=>{
@@ -192,7 +214,7 @@ export default function Graph({nodes,edges,selected,edge,onSelect,onEdge,setting
     if(!network||!ids.length) return
     const animation=!matchMedia('(prefers-reduced-motion: reduce)').matches
     if(ids.length===1) network.focus(ids[0],{scale:1,offset:{x:Math.min(inset,size().width*.7)/2,y:0},animation})
-    else network.fit({nodes:ids,animation})
+    else fitVisible(ids,animation)
   }
   function exportPng(width:number,height:number) {
     const network=vis.current
@@ -205,7 +227,7 @@ export default function Graph({nodes,edges,selected,edge,onSelect,onEdge,setting
     const options=visOptions(theme)
     const copy=new Network(holder,{
       nodes:new DataSet<object>(visNodes(nodes,settings).map(n=>({...n,...positions[n.id]}))),
-      edges:new DataSet<object>(visEdges(edges,settings)),
+      edges:new DataSet<object>(visEdges(edges,settings,theme)),
     },{...options,physics:{enabled:false},interaction:{...options.interaction,hover:false}})
     copy.once('afterDrawing',()=>{
       const source=holder.querySelector('canvas')!
@@ -234,7 +256,7 @@ export default function Graph({nodes,edges,selected,edge,onSelect,onEdge,setting
     exportPng,
     focus,
     size,
-    fit:()=>vis.current?.fit({animation:true}),
+    fit:()=>fitVisible(undefined,!matchMedia('(prefers-reduced-motion: reduce)').matches),
     zoom:(factor:number)=>{
       const network=vis.current
       if(network) network.moveTo({scale:network.getScale()*factor,animation:{duration:250,easingFunction:'easeInOutQuad'}})
@@ -250,7 +272,8 @@ export default function Graph({nodes,edges,selected,edge,onSelect,onEdge,setting
   }))
 
   return <div className="elvis-graph">
-    <div ref={box} className="vis-holder" role="application" aria-label="Procurement network" />
+    {/* hidden until laid out, as vis itself blocks drawing while it stabilizes */}
+    <div ref={box} className={'vis-holder'+(progress<100&&nodes.length>0?' laying-out':'')} role="application" aria-label="Procurement network" />
     {progress<100&&nodes.length>0&&<div className="graph-loading" role="status">
       <p>Please wait, the network is being loaded...</p>
       <div className="graph-progress"><span style={{width:progress+'%'}}/></div>

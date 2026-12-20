@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest'
-import {DENSE_DAMPING,dense,visEdges,visNodes,visOptions} from './visGraph'
+import {DENSE_DAMPING,FLAGGED,dense,fitView,visEdges,visNodes,visOptions} from './visGraph'
 import type {GraphEdge,GraphNode} from './types'
 
 const nodes:GraphNode[]=[
@@ -44,14 +44,19 @@ describe('visNodes',()=>{
 })
 
 describe('visEdges',()=>{
- const [flagged,plain]=visEdges(edges,{nodeSize:'value',edgeSize:'count'})
+ const [flagged,plain]=visEdges(edges,{nodeSize:'value',edgeSize:'count'},'dark')
  it('labels a connection with one ⚑ per flag and lists the flags as its tooltip',()=>{
   expect(flagged).toMatchObject({id:'e1',from:'buyer-1',to:'supplier-1',value:5,label:'⚑⚑',title:'Single bid, Company from a tax haven'})
   expect(plain.label).toBeUndefined()
   expect(plain.title).toBeUndefined()
  })
+ it('tints flagged connections red, leaving the others to the theme',()=>{
+  expect(flagged.color).toEqual(FLAGGED.dark)
+  expect(plain.color).toBeUndefined()
+  expect(visEdges(edges,{nodeSize:'value',edgeSize:'count'},'light')[0].color).toEqual(FLAGGED.light)
+ })
  it('sizes connections by money when asked',()=>{
-  expect(visEdges(edges,{nodeSize:'value',edgeSize:'value'}).map(e=>e.value)).toEqual([400,0])
+  expect(visEdges(edges,{nodeSize:'value',edgeSize:'value'},'dark').map(e=>e.value)).toEqual([400,0])
  })
 })
 
@@ -64,5 +69,19 @@ describe('dense networks',()=>{
  it('get more damping so that they come to rest; others keep Elvis 1\'s',()=>{
   expect(visOptions('dark',false,true).physics.barnesHut.damping).toBe(DENSE_DAMPING)
   expect(visOptions('dark').physics.barnesHut.damping).toBe(.09)
+ })
+})
+
+describe('fitView',()=>{
+ const range={minX:-100,maxX:100,minY:-50,maxY:50}
+ it('fits as vis does, with its 10% margin and at most scale 1',()=>{
+  expect(fitView(range,1100,1000,0)).toEqual({position:{x:0,y:0},scale:1,offset:{x:0,y:0}})
+  expect(fitView({minX:-1e4,maxX:1e4,minY:0,maxY:10},1100,1000,0).scale).toBeCloseTo(1100/22000,10)
+ })
+ it('fits into the part of the canvas the panels leave visible, centred there',()=>{
+  const view=fitView({minX:-1e4,maxX:1e4,minY:0,maxY:10},1100,1000,440)
+  expect(view.scale).toBeCloseTo(660/22000,10)
+  expect(view.offset).toEqual({x:220,y:0})
+  expect(view.position).toEqual({x:0,y:5})
  })
 })

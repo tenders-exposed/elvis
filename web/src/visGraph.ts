@@ -9,6 +9,8 @@ const INK={dark:'rgba(255, 255, 255, .5)',light:'rgba(26, 26, 28, .6)'}
 const LINK={dark:{color:'#313939',highlight:'#b1b1b1'},light:{color:'#c9cdcd',highlight:'#4e4e4e'}}
 export const COLOURS={supplier:'rgb(36, 243, 255)',buyer:'rgb(246, 49, 136)'}
 export const BACKGROUND={dark:'#1a1a1c',light:'#f7f7f8'}
+/** Connections with red flags: the theme's link colours with a slight red tint. */
+export const FLAGGED={dark:{color:'#4a3135',highlight:'#d9a3a8'},light:{color:'#e2c3c6',highlight:'#8e4a51'}}
 
 // app/controllers/network/show.js networkOptions in Elvis 1
 /** Above 6 connections per entity on average, Elvis 1's damping (0.09) leaves the network
@@ -44,10 +46,21 @@ export function visNodes(nodes:GraphNode[],settings:Settings){
 }
 
 // app/models/network.js flaggedEdges: one ⚑ per flag as the label, the flag names as the title
-export function visEdges(edges:GraphEdge[],settings:Settings){
+export function visEdges(edges:GraphEdge[],settings:Settings,theme:Theme){
  return edges.map(e=>{
   const flags=e.flags??[]
   return {id:e.id,from:e.source,to:e.target,value:settings.edgeSize==='count'?e.count:Math.max(0,e.value),
-   label:flags.length?'⚑'.repeat(flags.length):undefined,title:flags.length?flags.map(flagName).join(', '):undefined}
+   label:flags.length?'⚑'.repeat(flags.length):undefined,title:flags.length?flags.map(flagName).join(', '):undefined,
+   color:flags.length?{...FLAGGED[theme]}:undefined}
  })
+}
+
+export type Range={minX:number,maxX:number,minY:number,maxY:number}
+/** vis's Network.fit (a 10% margin, at most scale 1), into the part of the canvas that panels
+ *  `inset` px wide on its left leave visible: vis's moveTo centres position shifted by offset. */
+export function fitView(range:Range,width:number,height:number,inset:number){
+ const visible=Math.max(1,width-inset)
+ const x=visible/(Math.abs(range.maxX-range.minX)*1.1),y=height/(Math.abs(range.maxY-range.minY)*1.1)
+ const scale=Math.min(1,x<=y?x:y)
+ return {position:{x:(range.minX+range.maxX)/2,y:(range.minY+range.maxY)/2},scale,offset:{x:inset/2,y:0}}
 }

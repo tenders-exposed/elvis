@@ -24,7 +24,7 @@ test('decodeDraft tolerates junk',()=>{
 describe('draftSearch',()=>{
  it('ignores the network page view parameters',()=>{
   const base='demo=1&countries=RO&nodes=count'
-  expect(draftSearch(base+'&tab=companies&actor=supplier-x&edge=e&contract=c')).toBe(draftSearch(base))
+  expect(draftSearch(base+'&tab=companies&actor=supplier-x&edge=e&contract=c&threshold=3')).toBe(draftSearch(base))
   expect(draftSearch('?'+base+'&tab=tenders')).toBe(draftSearch(base))
   expect(draftSearch(base+'&sidebar=0')).toBe(draftSearch(base))
  })

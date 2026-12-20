@@ -3,8 +3,8 @@ import {Link,useLocation,useParams,useSearchParams} from 'react-router-dom'
 import {CircleArrowRight,Copy,Link2,Pencil,Save} from 'lucide-react'
 import Graph,{type GraphHandle} from '../Graph'
 import {decodeDraft,draftSearch,encodeDraft} from '../draft'
-import {money,project as aggregate} from '../network'
-import type {GraphNode} from '../types'
+import {money,project as aggregate,threshold} from '../network'
+import type {GraphNode,Measure} from '../types'
 import {Button,Modal,Notice} from '../ui'
 import {status} from '../api'
 import Controls,{type Control} from './Controls'
@@ -17,7 +17,7 @@ import {explain,useNetworkData,type Mode} from './useNetworkData'
 import {useWorkspace} from './workspace'
 import './network.css'
 
-type Dialog='save'|'link'|'merge'|'export'|null
+type Dialog='save'|'link'|'merge'|'export'|'threshold'|null
 
 /** Route wrapper: /network/view?<draft>, /network/:id[?edit=<draft>], /shared/:token. */
 export default function NetworkPage(){
@@ -42,6 +42,9 @@ function Network({mode}:{mode:Mode}){
  const [params,setParams]=useSearchParams()
 
  const network=useMemo(()=>aggregate(awards,groups),[awards,groups])
+ // The threshold (?threshold=) hides small actors from the canvas and the sidebar lists only.
+ const minimum=Math.max(0,Number(params.get('threshold'))||0)
+ const shown=useMemo(()=>threshold(network,minimum,settings.nodeSize),[network,minimum,settings.nodeSize])
  const nodes=useMemo(()=>new Map(network.nodes.map(n=>[n.id,n])),[network])
  const edges=useMemo(()=>new Map(network.edges.map(e=>[e.id,e])),[network])
  const names=useMemo(()=>new Map(awards.flatMap(a=>[[a.buyer.id,a.buyer.name],[a.supplier.id,a.supplier.name]])),[awards])
@@ -70,9 +73,7 @@ function Network({mode}:{mode:Mode}){
  function zoomTo(kind:'actor'|'edge',id:string){
   const e=edges.get(id),ids=kind==='actor'?[id]:e?[e.source,e.target]:[]
   if(kind==='actor')focus(id);else pickEdge(id)
-  const canvas=document.querySelector('.net-canvas')?.getBoundingClientRect()
-  const right=Math.max(0,...[...document.querySelectorAll('#details-sidebar,#details-info')].map(p=>p.getBoundingClientRect().right))
-  graph.current?.focus(ids,canvas?right-canvas.left:0)
+  graph.current?.focus(ids,panels())
  }
  // A linked actor or connection is selected on the canvas once the network is there.
  const linked=useRef(false)
@@ -107,7 +108,7 @@ function Network({mode}:{mode:Mode}){
   <h1>{name||(data.status==='loading'?' ':'Untitled network')}</h1>
   {data.status==='loading'||!filters?<small role="status">Loading…</small>
   :<small><span className={'badge '+(filters.demo?'sample':'real')}>{filters.demo?'Sample data · fictional':'Imported data'}</span>
-   {data.fetching?' Updating…':` ${awards.length} awards · ${money(total,true)}`}{readOnly&&' · Read-only'}{dirty&&' · Unsaved changes'}</small>}
+   {data.fetching?' Updating…':` ${awards.length} awards · ${money(total,true)}`}{shown.hidden>0&&` · ${shown.hidden} small actors hidden`}{readOnly&&' · Read-only'}{dirty&&' · Unsaved changes'}</small>}
   {!readOnly&&<div className="row gap-2 mt-2 wrap">
    {mode.kind!=='project'&&<Link className="btn-small" to={editQuery}><Pencil size={14}/>Edit query</Link>}
    {mode.kind==='project'?<Button className="h-8" disabled={!dirty||data.saving} onClick={()=>data.save().catch(()=>{})}><Save size={14}/>{data.saving?'Saving…':dirty?'Save changes':'Saved'}</Button>
@@ -122,12 +123,12 @@ function Network({mode}:{mode:Mode}){
   <div className="net-canvas">
    {data.status==='loading'?<p className="empty" role="status">Please wait, the network is being loaded...</p>
    :!awards.length?<div className="empty"><h2>No awards match</h2><p>Try wider criteria.</p>{!readOnly&&<Link className="btn-large" to={editQuery}>Edit query</Link>}</div>
-   :<Graph ref={graph} settings={settings} nodes={network.nodes} edges={network.edges}
+   :<Graph ref={graph} settings={settings} nodes={shown.nodes} edges={shown.edges} inset={panels}
      selected={link?[]:selected} edge={link?.id} onSelect={select} onEdge={pickEdge}/>}
   </div>
 
   {sidebar?<Sidebar head={<div className="sidebar-title">{title}</div>} data={data} tab={tab} setTab={t=>setUrl({tab:t})}
-    nodes={network.nodes} edges={network.edges} settings={settings} focusAwards={focusAwards} active={actor??edgeParam??undefined}
+    nodes={shown.nodes} edges={shown.edges} settings={settings} focusAwards={focusAwards} active={actor??edgeParam??undefined}
     open={openRow} focus={zoomTo} close={()=>setUrl({sidebar:'0',actor:null,edge:null,contract:null})}/>
   :<><div className="net-title">{title}</div>
    {awards.length>0&&<button id="sidebar-toggle" aria-label="Open sidebar" title="Companies, governments and tenders" onClick={()=>setUrl({sidebar:'1'})}><CircleArrowRight size={16}/></button>}</>}
@@ -146,11 +147,43 @@ function Network({mode}:{mode:Mode}){
   {dialog==='save'&&<SaveDialog data={data} close={()=>setDialog(null)}/>}
   {dialog==='link'&&<LinkDialog data={data} close={()=>setDialog(null)}/>}
   {dialog==='export'&&<ExportDialog graph={graph.current} close={()=>setDialog(null)}/>}
+  {dialog==='threshold'&&<ThresholdDialog nodes={network.nodes} edges={network.edges} measure={settings.nodeSize} value={minimum}
+   apply={v=>setUrl({threshold:v>0?String(v):null})} close={()=>setDialog(null)}/>}
   {dialog==='merge'&&<MergeModal nodes={network.nodes} initial={picked} close={()=>setDialog(null)}/>}
  </div>
 }
 
+/** How far the panels on the left (sidebar, details) reach over the canvas, in px. */
+function panels(){
+ const canvas=document.querySelector('.net-canvas')?.getBoundingClientRect()
+ const right=Math.max(0,...[...document.querySelectorAll('#details-sidebar,#details-info')].map(p=>p.getBoundingClientRect().right))
+ return canvas?Math.max(0,right-canvas.left):0
+}
+
 type Data=ReturnType<typeof useNetworkData>
+
+/** Hides actors under a minimum number of contracts, or of money when dots are sized by money,
+ *  with a live count of what remains. The slider steps through the actors' own values. */
+function ThresholdDialog({nodes,edges,measure,value,apply,close}:{nodes:GraphNode[],edges:{source:string,target:string}[],measure:Measure,value:number,apply:(v:number)=>void,close:()=>void}){
+ const of=(n:GraphNode)=>measure==='count'?n.count:Math.max(0,n.value)
+ const steps=useMemo(()=>[0,...new Set(nodes.map(of).filter(v=>v>0).sort((a,b)=>a-b))],[nodes]) // eslint-disable-line react-hooks/exhaustive-deps
+ const [index,setIndex]=useState(()=>Math.max(0,steps.findIndex(s=>s>=value)))
+ const min=steps[index]??0
+ const left=useMemo(()=>threshold({nodes,edges} as Parameters<typeof threshold>[0],min,measure),[nodes,edges,min,measure])
+ const unit=measure==='count'?(min===1?'contract':'contracts'):'in contracts'
+ return <Modal title="Threshold" close={close}>
+  <form className="stack" onSubmit={e=>{e.preventDefault();apply(min);close()}}>
+   <p>Hide companies and governments with {measure==='count'?'fewer':'less'} than a minimum {measure==='count'?'number of contracts':'amount of money'}, and any actor this leaves without connections.</p>
+   <label className="threshold-range"><span>Minimum: <b>{measure==='count'?min:money(min,true)}</b> {unit}</span>
+    <input type="range" min={0} max={steps.length-1} step={1} value={index} onChange={e=>setIndex(Number(e.target.value))} aria-label="Minimum per actor"/></label>
+   <p className="hint" aria-live="polite">Shows {left.nodes.length} of {nodes.length} actors and {left.edges.length} of {edges.length} connections.</p>
+   <div className="row gap-2">
+    <Button>Apply</Button>
+    {value>0&&<Button type="button" variant="outline" onClick={()=>{apply(0);close()}}>Show all</Button>}
+   </div>
+  </form>
+ </Modal>
+}
 
 function SaveDialog({data,close}:{data:Data,close:()=>void}){
  return <Modal title="Save project" close={close}>

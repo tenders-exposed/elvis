@@ -50,7 +50,7 @@
 .tour img { width: 100%; height: auto; border-radius: 3px; background: #1a1a1c; }
 
 /* Elvis 1 network sidebar (#details-sidebar) and detail view (#details-info .detailview) */
-.network-page { --sidebar-w: max(300px, 30vw); --relationship: #c0c0c0; }
+.network-page { --sidebar-w: max(240px, 16vw); --relationship: #c0c0c0; }
 :root[data-theme=light] .network-page { --relationship: #8d8d92; }
 .with-sidebar .net-title { display: none; }
 .figure-buyer, .figure-bidder { display: inline-block; width: 1em; height: 1em; border-radius: 50%; vertical-align: middle; margin-top: -1%; box-shadow: 1px 1px .25em rgba(0,0,0,.7); }
@@ -77,8 +77,8 @@
 .network-title-settings-toggle:hover { opacity: .8; }
 .sidebar-title h1 { display: none; }
 .sidebar-title small { color: var(--muted); font-size: 12.5px; }
-.tabs__nav { display: flex; align-items: flex-start; padding: 0 10px; border-bottom: 1px solid var(--line); }
-.tab-button { flex: 1; padding: 0 10px; background: none; border: 0; font: inherit; font-weight: 700; font-size: .83em; letter-spacing: .05em; text-transform: uppercase; text-align: center; cursor: pointer; }
+.tabs__nav { display: flex; align-items: flex-start; padding: 0 4px; border-bottom: 1px solid var(--line); }
+.tab-button { flex: 1; min-width: 0; padding: 0 2px; background: none; border: 0; font: inherit; font-weight: 700; font-size: .74em; letter-spacing: .02em; text-transform: uppercase; text-align: center; cursor: pointer; }
 .tab-button .tab-icon { display: block; margin: 1em auto; }
 .tab-button .tab-label { display: inline-block; position: relative; bottom: -1px; padding-bottom: 1em; color: var(--muted); border-bottom: 2px solid transparent; }
 .tab-button--active .tab-label, .tab-button:hover .tab-label { color: var(--ink); border-bottom-color: var(--ink); }
@@ -219,3 +219,6 @@
 .tag.redflag { color: var(--flag); border: none; }
 .info-box .flags { font-size: .8rem; margin-top: 4px; white-space: normal; }
 .contracts-table td.flags { font-size: 14px; }
+.threshold-range { display: flex; flex-direction: column; gap: 8px; }
+.threshold-range span { display: block; }
+.threshold-range input[type=range] { width: 100%; accent-color: var(--accent); border: 0; padding: 0; }

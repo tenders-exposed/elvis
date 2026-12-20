@@ -37,7 +37,7 @@ export function decodeDraft(search:string):Draft{
 }
 
 /** The network page's own view state, kept in the same address as a draft. */
-export const VIEW_PARAMS=['sidebar','tab','actor','edge','contract','edit'] as const
+export const VIEW_PARAMS=['sidebar','tab','actor','edge','contract','edit','threshold'] as const
 /** The draft part of an address: what decides the network, without which panel is open. */
 export function draftSearch(search:string):string{
  const p=new URLSearchParams(search)
