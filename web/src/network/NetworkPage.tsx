@@ -126,7 +126,7 @@ function Network({mode}:{mode:Mode}){
    close={()=>setUrl({actor:null,edge:null,contract:null})}/>}
 
   {awards.length>0&&<Controls onAction={act}/>}
-  {(link||picked.length>0)&&!details&&<InfoBox picked={picked} link={link} nodes={nodes} names={names} settings={settings}
+  {(link||picked.length>0)&&!details&&<InfoBox picked={picked} link={link} nodes={nodes} names={names} awards={awards} settings={settings}
    onClose={()=>select(null,false)} onMerge={()=>setDialog('merge')} onSplit={n=>setGroups(groups.filter(g=>g.id!==n.id))}
    onDetails={()=>link?setUrl({edge:link.id,actor:null,contract:null}):setUrl({actor:picked[0].id,edge:null,contract:null})}/>}
 

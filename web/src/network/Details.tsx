@@ -61,7 +61,10 @@ function Contracts({list,open,other}:{list:Award[],open:(id:string)=>void,other:
 function Contract({a}:{a:Award}){
  const rows:[string,ReactNode][]=[
   ['Buyer',<><span className="dot buyer"/>{a.buyer.name}</>],['Supplier',<><span className="dot supplier"/>{a.supplier.name}</>],
-  ['Amount',money(a.value)],['Award date',a.date],['Country',a.countryName],['CPV',`${a.cpv} · ${a.cpvName}`],['Tender ID',a.tenderId]]
+  ['Amount',money(a.value)],['Award date',a.date],['Country',a.countryName],['CPV',`${a.cpv} · ${a.cpvName}`],
+  ...(a.procedureType?[['Procedure type',a.procedureType.replaceAll('_',' ').toLowerCase()] as [string,ReactNode]]:[]),
+  ...(a.bidsCount!=null?[['Number of bids',a.bidsCount] as [string,ReactNode]]:[]),
+  ['Tender ID',a.tenderId]]
  return <div className="stack">
   {a.synthetic&&<p className="badge sample">Sample data · fictional</p>}
   {a.description&&<p className="description">{a.description}</p>}

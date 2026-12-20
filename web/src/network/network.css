@@ -23,22 +23,35 @@
   padding: 4px 8px; border-radius: 2px; background: var(--ink); color: var(--bg); font-size: 12.5px; font-weight: 700; opacity: 0; pointer-events: none; transition: opacity .12s; }
 .net-controls button:hover::after, .net-controls button:focus-visible::after { opacity: 1; }
 
-.info-box { position: absolute; left: 16px; bottom: 16px; z-index: 3; width: min(380px, calc(100% - 32px)); padding: 16px 18px; display: grid; gap: 10px;
-  background: var(--panel); border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 8px 30px rgba(0,0,0,.4); }
-.info-box .close { position: absolute; top: 8px; right: 8px; }
-.info-box h3 { font-size: 20px; line-height: 1.25; padding-right: 26px; }
-.info-box h3 .dot { display: inline-block; margin-right: 7px; vertical-align: 2px; }
-.info-box .arrow { color: var(--muted); }
-.info-stats { display: grid; grid-template-columns: repeat(3, auto); gap: 4px 18px; justify-content: start; }
-.info-stats dt { color: var(--muted); font-size: 12px; }
-.info-stats dd { font-family: var(--serif); font-size: 20px; }
-.info-box .members { color: rgb(var(--fg) / .75); font-size: 13.5px; max-height: 90px; overflow: auto; }
+/* Old box-details: 245px card at the top right, left of the controls, sliding down */
+@keyframes box-slide { from { transform: translateY(-120%); opacity: 0; } to { transform: none; opacity: 1; } }
+.info-box { position: absolute; top: 20px; right: 76px; z-index: 3; width: 245px; max-height: calc(100% - 40px); overflow: auto; padding: 14px 16px 12px;
+  background: color-mix(in srgb, var(--bg) 90%, transparent); border: 1px solid rgb(var(--fg) / .15); border-radius: 3px; animation: box-slide .4s ease; }
+.info-box h5 { font-family: var(--serif); font-size: 19px; line-height: 1.2; margin: 0 18px 10px 0; }
+.info-box .close { position: absolute; top: 6px; right: 8px; padding: 2px; background: none; border: 0; color: var(--ink); opacity: .5; cursor: pointer; }
+.info-box .close:hover { opacity: 1; }
+.info-box .actor { position: relative; padding-left: 16px; margin-bottom: 6px; color: var(--muted); font-size: 13px; line-height: 16px; }
+.info-box .actor.member { font-size: 12px; }
+.info-box .actor .figure { position: absolute; left: 0; top: 4px; width: 8px; height: 8px; border-radius: 99px; }
+.info-box .figure.buyer { background: var(--buyer); box-shadow: 0 0 5px var(--buyer); }
+.info-box .figure.supplier { background: var(--supplier); box-shadow: 0 0 5px var(--supplier); }
+.info-box hr { margin: 12px 0; border: 0; border-top: 1px solid rgb(var(--fg) / .3); }
+.info-box .spec { width: auto; border: 0; }
+.info-box .spec td { padding: 2px 4px; vertical-align: baseline; border: 0; background: none; }
+.info-box .spec .value { font-size: 16px; font-weight: 700; text-align: right; white-space: nowrap; }
+.info-box .spec .label { font-size: 13px; opacity: .6; }
+.info-box .hint { font-size: 13px; }
+.info-box .action { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
+.info-box .action:empty { display: none; }
+.btn-tiny { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 12px; border: 1px solid var(--accent); border-radius: 2px;
+  background: transparent; color: var(--accent); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.btn-tiny:hover { background: var(--accent-soft); }
 
 .tour img { width: 100%; height: auto; border-radius: 3px; background: #1a1a1c; }
 
 /* Sidebar and detail panels slide over the canvas from the left */
 .network-page { --panel-w: 380px; }
-.net-title, .info-box { left: calc(var(--panels, 0) * var(--panel-w) + 16px); }
+.net-title { left: calc(var(--panels, 0) * var(--panel-w) + 16px); }
 .sidebar-toggle { position: absolute; left: 0; top: 50%; transform: translateY(-50%); z-index: 2; width: 34px; height: 64px; display: grid; place-items: center;
   border: 1px solid var(--line); border-left: 0; border-radius: 0 4px 4px 0; background: var(--chrome); color: var(--accent); cursor: pointer; }
 .net-sidebar, .net-details { position: absolute; top: 0; bottom: 0; width: var(--panel-w); z-index: 4; display: flex; flex-direction: column; min-height: 0;
@@ -93,10 +106,10 @@
   .net-title h1 { font-size: 19px; }
   .net-controls { right: 10px; }
   .net-controls button { width: 36px; height: 36px; }
-  .info-box { left: 10px; bottom: 10px; width: calc(100% - 20px); }
+  .info-box { top: auto; right: 10px; left: 10px; bottom: 10px; width: auto; max-height: 50%; }
+  @keyframes box-slide { from { transform: translateY(120%); opacity: 0; } to { transform: none; opacity: 1; } }
   .network-page { --panel-w: 100vw; }
-  .net-title, .info-box { left: 10px; }
+  .net-title { left: 10px; }
   .with-sidebar .net-details { left: 0; }
-  .info-stats dd { font-size: 17px; }
 }
 .net-table th button::after { content: none !important; }
