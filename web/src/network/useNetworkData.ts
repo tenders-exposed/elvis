@@ -79,11 +79,10 @@ export function useNetworkData(mode:Mode){
    if(mode.kind!=='project')return api<Project>('/networks','POST',draft)
    const base=p!
    if(body.save)return api<Project>('/networks/'+mode.id,'PATCH',{revision:base.revision,draft})
-   if(body.synopsis!==undefined)return api<Project>('/networks/'+mode.id,'PATCH',{revision:base.revision,
-    draft:{name:base.name,filters:clean(base.filters),groups:base.groups,settings:base.settings,synopsis:body.synopsis}})
-   const {name:rename,public:pub,gallery}=body
+   // Metadata edits never re-run the search: the project's pinned awards stay as saved.
+   const {name:rename,public:pub,gallery,synopsis}=body
    return api<Project>('/networks/'+mode.id,'PATCH',{revision:base.revision,
-    ...(rename!==undefined?{name:rename}:{}),...(pub!==undefined?{public:pub}:{}),...(gallery!==undefined?{gallery}:{})})
+    ...(rename!==undefined?{name:rename}:{}),...(pub!==undefined?{public:pub}:{}),...(gallery!==undefined?{gallery}:{}),...(synopsis!==undefined?{synopsis}:{})})
   },
   onSuccess:(next,body)=>{
    cache.setQueryData(['/networks/'+next.id],next)

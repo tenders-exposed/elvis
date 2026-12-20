@@ -1,5 +1,5 @@
-import {expect,test} from 'vitest'
-import {decodeDraft,defaultSettings,encodeDraft,type Draft} from './draft'
+import {describe,expect,it,test} from 'vitest'
+import {decodeDraft,defaultSettings,encodeDraft,type Draft,draftSearch} from './draft'
 
 test('round trips a full draft through the address',()=>{
  const d:Draft={name:'Roads, Cluj & co',settings:{nodeSize:'count',edgeSize:'value'},
@@ -19,4 +19,15 @@ test('decodeDraft tolerates junk',()=>{
  expect(d.filters.minValue).toBeUndefined()
  expect(d.filters.demo).toBe(false)
  expect(d.name).toBe('')
+})
+
+describe('draftSearch',()=>{
+ it('ignores the network page view parameters',()=>{
+  const base='demo=1&countries=RO&nodes=count'
+  expect(draftSearch(base+'&tab=companies&actor=supplier-x&edge=e&contract=c')).toBe(draftSearch(base))
+  expect(draftSearch('?'+base+'&tab=tenders')).toBe(draftSearch(base))
+ })
+ it('keeps every draft parameter',()=>{
+  expect(draftSearch('demo=1&countries=RO&years=2024&q=road&min=5&nodes=count&name=X')).toBe('demo=1&countries=RO&years=2024&q=road&min=5&nodes=count&name=X')
+ })
 })

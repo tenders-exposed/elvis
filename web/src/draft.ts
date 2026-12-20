@@ -35,3 +35,12 @@ export function decodeDraft(search:string):Draft{
  if(max!==undefined)filters.maxValue=max
  return {filters,settings:{nodeSize:measure('nodes',defaultSettings.nodeSize),edgeSize:measure('edges',defaultSettings.edgeSize)},name:p.get('name')?.trim()??''}
 }
+
+/** The network page's own view state, kept in the same address as a draft. */
+export const VIEW_PARAMS=['tab','actor','edge','contract','edit'] as const
+/** The draft part of an address: what decides the network, without which panel is open. */
+export function draftSearch(search:string):string{
+ const p=new URLSearchParams(search)
+ for(const k of VIEW_PARAMS)p.delete(k)
+ return p.toString()
+}

@@ -2,7 +2,7 @@ import {useEffect,useMemo,useRef,useState,type CSSProperties,type FormEvent} fro
 import {Link,useLocation,useParams,useSearchParams} from 'react-router-dom'
 import {Copy,Link2,PanelLeftOpen,Pencil,Save} from 'lucide-react'
 import Graph,{type GraphHandle} from '../Graph'
-import {decodeDraft,encodeDraft} from '../draft'
+import {decodeDraft,draftSearch,encodeDraft} from '../draft'
 import {money,project as aggregate} from '../network'
 import type {GraphNode} from '../types'
 import {Button,Modal,Notice} from '../ui'
@@ -22,11 +22,13 @@ type Dialog='save'|'link'|'merge'|'export'|null
 /** Route wrapper: /network/view?<draft>, /network/:id[?edit=<draft>], /shared/:token. */
 export default function NetworkPage(){
  const {id,token}=useParams(),{search}=useLocation()
+ // Keyed on the draft alone: opening a tab or a detail must not rebuild the network (and reset zoom).
+ const draft=draftSearch(search),edit=new URLSearchParams(search).get('edit')
  const mode=useMemo<Mode>(()=>{
   if(token)return {kind:'shared',token}
-  if(id&&id!=='view'){const edit=new URLSearchParams(search).get('edit');return {kind:'project',id,edit:edit?decodeDraft(edit):undefined}}
-  return {kind:'draft',draft:decodeDraft(search)}
- },[id,token,search])
+  if(id&&id!=='view')return {kind:'project',id,edit:edit?decodeDraft(edit):undefined}
+  return {kind:'draft',draft:decodeDraft(draft)}
+ },[id,token,draft,edit])
  return <Network mode={mode}/>
 }
 
