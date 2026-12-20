@@ -1,7 +1,7 @@
 import {create} from 'zustand'
 import type {Group} from '../types'
 
-/* Selection and groups on the network page. Panels live in the URL (?tab=, ?actor=, ?edge=, ?contract=). */
+/* Selection and groups on the network page. Panels live in the URL (?sidebar=0, ?tab=, ?actor=, ?edge=, ?contract=). */
 export type Workspace={
  selected:string[];edge:string|null;groups:Group[]
  select:(id:string|null,multi:boolean)=>void

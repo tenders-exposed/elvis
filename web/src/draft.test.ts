@@ -26,6 +26,7 @@ describe('draftSearch',()=>{
   const base='demo=1&countries=RO&nodes=count'
   expect(draftSearch(base+'&tab=companies&actor=supplier-x&edge=e&contract=c')).toBe(draftSearch(base))
   expect(draftSearch('?'+base+'&tab=tenders')).toBe(draftSearch(base))
+  expect(draftSearch(base+'&sidebar=0')).toBe(draftSearch(base))
  })
  it('keeps every draft parameter',()=>{
   expect(draftSearch('demo=1&countries=RO&years=2024&q=road&min=5&nodes=count&name=X')).toBe('demo=1&countries=RO&years=2024&q=road&min=5&nodes=count&name=X')

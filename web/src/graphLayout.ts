@@ -69,6 +69,19 @@ export function fitView(points: Vertex[], width: number, height: number): Camera
   return {scale, x:(width - scale*(right+left))/2, y:(height - scale*(bottom+top))/2 - 4}
 }
 
+/** Bring nodes into the part of the canvas not covered by panels (left inset): one node is centred
+ *  without zooming out, several are fitted. Elvis 1 did this when a sidebar row's circle was clicked. */
+export function focusView(points: Vertex[], view: Camera, width: number, height: number, inset = 0): Camera {
+  const visible = Math.max(1, width - inset)
+  if (!points.length) return view
+  if (points.length === 1) {
+    const scale = Math.max(view.scale, 1), [p] = points
+    return { scale, x: inset + visible/2 - p.x*scale, y: height/2 - p.y*scale }
+  }
+  const fitted = fitView(points, visible, height)
+  return { ...fitted, x: fitted.x + inset }
+}
+
 export function zoomAt(view: Camera, anchor: XY, factor: number) {
   const scale = Math.max(.001,Math.min(10,view.scale*factor))
   return {scale, x:anchor.x+(view.x-anchor.x)*scale/view.scale, y:anchor.y+(view.y-anchor.y)*scale/view.scale}

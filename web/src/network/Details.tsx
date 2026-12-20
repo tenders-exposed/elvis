@@ -1,75 +1,144 @@
-import type {ReactNode} from 'react'
-import {ArrowLeft,ExternalLink,X} from 'lucide-react'
-import {money} from '../network'
-import type {Award,GraphEdge,GraphNode} from '../types'
+import {useState,type ReactNode} from 'react'
+import {ArrowDown,ArrowUp,CircleArrowLeft,CircleX,ExternalLink,FileText} from 'lucide-react'
+import type {Actor,Award,GraphEdge,GraphNode} from '../types'
+import {amount,euros,medianBids} from './boxFormat'
 
 export type Target={kind:'actor',id:string}|{kind:'edge',id:string}
 type Props={target?:Target,contract?:string,awards:Award[],nodes:Map<string,GraphNode>,edges:Map<string,GraphEdge>,
- names:Map<string,string>,openContract:(id:string)=>void,back:()=>void,close:()=>void}
+ nodeOf:(actorId:string)=>string|undefined,openActor:(id:string)=>void,openContract:(id:string)=>void,back:()=>void,close:()=>void}
 
 export const opentender=(a:Award)=>`https://opentender.eu/${a.country.toLowerCase()}/tender/${encodeURIComponent(a.tenderId)}`
+const period=(list:Award[])=>{if(!list.length)return '–';const y=list.map(a=>a.year);return `${Math.min(...y)} - ${Math.max(...y)}`}
 
-/** Detail panel beside the sidebar: an actor, a connection, or one contract (old details/show and details/contract). */
-export default function Details({target,contract,awards,nodes,edges,names,openContract,back,close}:Props){
+/** The Elvis 1 detail view that slides out beside the sidebar: an actor, a relationship, or one tender. */
+export default function Details(props:Props){
+ const {target,contract,awards}=props
  const award=contract?awards.find(a=>a.id===contract):undefined
- let head:ReactNode,body:ReactNode
+ let title:ReactNode,body:ReactNode
  if(contract){
-  head=<><small className="kicker">Contract</small><h2>{award?.title??'Contract unavailable'}</h2></>
-  body=award?<Contract a={award}/>:<p className="hint">This contract is not part of the network.</p>
+  title=<><FileText size={15}/> Tender Details</>
+  body=award?<Contract a={award} {...props}/>:<p className="hint">This contract is not part of the network.</p>
  }else if(target?.kind==='actor'){
-  const n=nodes.get(target.id)
-  const members=new Set(n?.members??[target.id])
-  const own=awards.filter(a=>members.has(a.buyer.id)||members.has(a.supplier.id))
-  const years=own.map(a=>a.year)
-  const counterparts=new Set(own.map(a=>members.has(a.buyer.id)?a.supplier.id:a.buyer.id))
-  head=<><small className={'kicker '+(n?.type??'')}>{n?(n.type==='buyer'?'Government':'Company')+(n.members?` · group of ${n.members.length}`:''):'Entity'}</small><h2>{n?.name??names.get(target.id)??'Entity unavailable'}</h2></>
-  body=!n?<p className="hint">This entity is not part of the network. It may have been merged into a group.</p>:<>
-   <dl className="detail-stats">
-    <div><dt>Displaying period</dt><dd>{Math.min(...years)}{Math.max(...years)!==Math.min(...years)&&'–'+Math.max(...years)}</dd></div>
-    <div><dt>{n.type==='buyer'?'Bids awarded':'Bids won'}</dt><dd>{own.length}</dd></div>
-    <div><dt>Total amount</dt><dd>{money(own.reduce((s,a)=>s+a.value,0),true)}</dd></div>
-    <div><dt>{n.type==='buyer'?'Companies':'Governments'}</dt><dd>{counterparts.size}</dd></div>
-   </dl>
-   {n.members&&<p className="members">{n.members.map(id=>names.get(id)??id).join(' · ')}</p>}
-   <Contracts list={own} open={openContract} other={a=>members.has(a.buyer.id)?a.supplier.name:a.buyer.name}/></>
+  const n=props.nodes.get(target.id)
+  title=n?.type==='buyer'?<><span className="figure-buyer small"/> Government Institution details</>:<><span className="figure-bidder small"/> Bidder Company details</>
+  body=n?<ActorView n={n} {...props}/>:<p className="hint">This entity is not part of the network. It may have been merged into a cluster.</p>
  }else if(target?.kind==='edge'){
-  const e=edges.get(target.id)
-  const ids=new Set(e?.tenders??[])
-  const own=awards.filter(a=>ids.has(a.id))
-  head=<><small className="kicker">Connection</small><h2>{e?<>{nodes.get(e.source)?.name} <span className="arrow">→</span> {nodes.get(e.target)?.name}</>:'Connection unavailable'}</h2></>
-  body=!e?<p className="hint">This connection is not part of the network.</p>:<>
-   <dl className="detail-stats"><div><dt>Contracts</dt><dd>{e.count}</dd></div><div><dt>Total amount</dt><dd>{money(e.value,true)}</dd></div></dl>
-   <Contracts list={own} open={openContract} other={a=>a.date}/></>
+  const e=props.edges.get(target.id)
+  title=<><span className="figure-relationship small"/> Relationship</>
+  body=e?<RelationshipView e={e} {...props}/>:<p className="hint">This relationship is not part of the network.</p>
  }
- return <aside className="net-details" aria-label="Details">
-  <div className="panel-head">
-   <button className="icon" aria-label="Back" onClick={back}><ArrowLeft size={20}/></button>
-   <div className="min-w-0 flex-1">{head}</div>
-   <button className="icon" aria-label="Close details" onClick={close}><X size={20}/></button>
+ return <aside id="details-info" aria-label="Details">
+  <div className={'detailview'+(contract?' contract-info-wrapper':' details-info-wrapper')}>
+   <div className="detailview-head">
+    {contract&&target&&<button className="back" aria-label="Back" onClick={props.back}><CircleArrowLeft size={22}/></button>}
+    <div className="detailview-title">{title}</div>
+    <button className="close" aria-label="Close details" onClick={props.close}><CircleX size={22}/></button>
+   </div>
+   <div className="detailview-body-wrapper"><div className="detailview-body">{body}</div></div>
   </div>
-  <div className="panel-body">{body}</div>
  </aside>
 }
 
-function Contracts({list,open,other}:{list:Award[],open:(id:string)=>void,other:(a:Award)=>string}){
- const rows=[...list].sort((a,b)=>b.value-a.value)
- return <section><h3 className="panel-h3">Contracts</h3>
-  <ul className="contract-list">{rows.map(a=><li key={a.id}><button onClick={()=>open(a.id)}>
-   <span className="t">{a.title}</span><small>{a.year} · {other(a)}</small><b>{money(a.value,true)}</b></button></li>)}</ul></section>
+function Summary({items}:{items:[string,ReactNode][]}){
+ return <section className="summary-row">{items.map(([k,v])=><div key={k} className="summary"><h5 className="summary-title">{k}</h5><div className="summary-value">{v}</div></div>)}</section>
 }
 
-function Contract({a}:{a:Award}){
- const rows:[string,ReactNode][]=[
-  ['Buyer',<><span className="dot buyer"/>{a.buyer.name}</>],['Supplier',<><span className="dot supplier"/>{a.supplier.name}</>],
-  ['Amount',money(a.value)],['Award date',a.date],['Country',a.countryName],['CPV',`${a.cpv} · ${a.cpvName}`],
-  ...(a.procedureType?[['Procedure type',a.procedureType.replaceAll('_',' ').toLowerCase()] as [string,ReactNode]]:[]),
-  ...(a.bidsCount!=null?[['Number of bids',a.bidsCount] as [string,ReactNode]]:[]),
-  ['Tender ID',a.tenderId]]
- return <div className="stack">
-  {a.synthetic&&<p className="badge sample">Sample data · fictional</p>}
-  {a.description&&<p className="description">{a.description}</p>}
-  <dl className="detail">{rows.map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-  {!a.synthetic&&<a className="btn-small" href={opentender(a)} target="_blank" rel="noreferrer"><ExternalLink size={14}/>View on opentender.eu</a>}
+function Party({actor,type,nodeOf,openActor}:{actor:Actor,type:'buyer'|'supplier'}&Pick<Props,'nodeOf'|'openActor'>){
+ const id=nodeOf(actor.id)
+ return <div className="party"><span className={(type==='buyer'?'figure-buyer':'figure-bidder')+' small'}/>
+  {id?<button className="link" onClick={()=>openActor(id)}>{actor.name}</button>:actor.name}</div>
+}
+
+function ActorView({n,awards,nodes,nodeOf,openActor,openContract}:{n:GraphNode}&Props){
+ const members=new Set(n.members??[n.id])
+ const own=awards.filter(a=>members.has(a.buyer.id)||members.has(a.supplier.id))
+ const buyer=n.type==='buyer'
+ const counterpart=(a:Award)=>buyer?a.supplier:a.buyer
+ const others=[...new Map(own.map(a=>{const c=counterpart(a),id=nodeOf(c.id)??c.id;return [id,{id,name:nodes.get(id)?.name??c.name}]})).values()]
+  .sort((a,b)=>a.name.localeCompare(b.name))
+ const competition=medianBids(own)
+ const countries=[...new Set(own.map(a=>a.country))]
+ return <>
+  <h5 className="detailview-restriction">Displaying Period: <strong>{period(own)}</strong></h5>
+  <section>
+   <h5>Name</h5>
+   <h2>{n.name}</h2>
+   <div className="tags">
+    {buyer&&countries.map(c=><span key={c} className="tag">{c}</span>)}
+    {n.members&&<span className="tag">cluster of {n.members.length}</span>}
+    {own.some(a=>a.synthetic)&&<span className="tag sample">Sample data · fictional</span>}
+   </div>
+  </section>
+  <Summary items={[['Bids awarded',amount(own.length)],['All awarded amounts',amount(own.reduce((s,a)=>s+a.value,0))+(buyer?' €':'')],
+   ...(competition!=null?[['AVG. Competition',<>{competition} <small>bids per tender</small></>] as [string,ReactNode]]:[])]}/>
+  <section>
+   <h5>Contracts</h5>
+   <ContractsTable list={own} second={buyer?'Bidder':'Buyer'} cell={a=>{const c=counterpart(a);return <Party actor={c} type={buyer?'supplier':'buyer'} nodeOf={nodeOf} openActor={openActor}/>}} open={openContract}/>
+  </section>
+  <section>
+   <h5>{buyer?'Contracted supplying companies':'Contracting government institutions'}</h5>
+   {others.map(o=><div key={o.id} className="party"><span className={(buyer?'figure-bidder':'figure-buyer')+' small'}/>
+    {nodes.has(o.id)?<button className="link" onClick={()=>openActor(o.id)}>{o.name}</button>:o.name}</div>)}
+  </section>
+ </>
+}
+
+function RelationshipView({e,awards,nodes,openActor,openContract}:{e:GraphEdge}&Props){
+ const ids=new Set(e.tenders)
+ const own=awards.filter(a=>ids.has(a.id))
+ const from=nodes.get(e.source),to=nodes.get(e.target)
+ return <>
+  <h5 className="detailview-restriction">Displaying Period: <strong>{period(own)}</strong></h5>
+  <section className="actors">
+   <h5>Actors</h5>
+   <div className="party"><span className="figure-buyer small"/><button className="link" onClick={()=>openActor(e.source)}>{from?.name}</button></div>
+   <div className="party"><span className="figure-bidder small"/><button className="link" onClick={()=>openActor(e.target)}>{to?.name}</button></div>
+  </section>
+  <Summary items={[['Bids awarded',amount(own.length)],['All awarded amounts',amount(own.reduce((s,a)=>s+a.value,0))]]}/>
+  <section>
+   <h5>Contracts</h5>
+   <ContractsTable list={own} second="Date" cell={a=>a.date||'-'} open={openContract} amountLabel="Award amount"/>
+  </section>
+ </>
+}
+
+function ContractsTable({list,second,cell,open,amountLabel='Awarded amount'}:{list:Award[],second:string,cell:(a:Award)=>ReactNode,open:(id:string)=>void,amountLabel?:string}){
+ const [sort,setSort]=useState<'value'|'bids'>('value'),[desc,setDesc]=useState(true)
+ const key=(a:Award)=>sort==='value'?a.value:(a.bidsCount??-1)
+ const rows=[...list].sort((a,b)=>(desc?-1:1)*(key(a)-key(b)))
+ const th=(k:'value'|'bids',label:string)=><th className={k} aria-sort={sort===k?(desc?'descending':'ascending'):'none'}>
+  <button onClick={()=>{if(sort===k)setDesc(!desc);else{setSort(k);setDesc(true)}}}>{label}{sort===k&&(desc?<ArrowDown size={12}/>:<ArrowUp size={12}/>)}</button></th>
+ return <div className="table-scroll"><table className="contracts-table">
+  <thead><tr><th className="title">Contract</th><th>{second}</th>{th('bids','Bids')}{th('value',amountLabel)}</tr></thead>
+  <tbody>{rows.map(a=><tr key={a.id}>
+   <td className="title"><button className="link" onClick={()=>open(a.id)}><FileText size={14}/> {a.title}</button></td>
+   <td>{cell(a)}</td><td className="bids">{a.bidsCount??'-'}</td><td className="value">{euros(a.value)}</td>
+  </tr>)}</tbody>
+ </table></div>
+}
+
+function Contract({a,nodeOf,openActor}:{a:Award}&Props){
+ const buyers=a.buyers?.length?a.buyers:[a.buyer],winners=a.suppliers?.length?a.suppliers:[a.supplier]
+ return <>
+  {!a.synthetic&&<section className="external-links">
+   <a className="btn-small link" href={opentender(a)} target="_blank" rel="noreferrer">view on opentender.eu <ExternalLink size={13}/></a>
+  </section>}
+  <section>
+   <h5>Title</h5>
+   <h2>{a.title}</h2>
+   <div className="tags">
+    <span className="tag">{a.country}</span>
+    <span className="tag">{a.cpv} · {a.cpvName}</span>
+    {a.synthetic&&<span className="tag sample">Sample data · fictional</span>}
+   </div>
+  </section>
+  <Summary items={[['Price of tender',amount(a.value)],['Tender Year',a.year],
+   ['Procedure',a.procedureType?a.procedureType.replaceAll('_',' ').toLowerCase():'-'],['Bids',a.bidsCount??'-']]}/>
+  {a.description&&<section><h5>Description</h5><p>{a.description}</p></section>}
+  <section className="parties">
+   <div><h5>Buyer(s)</h5>{buyers.map(b=><Party key={b.id} actor={b} type="buyer" nodeOf={nodeOf} openActor={openActor}/>)}</div>
+   <div><h5>Winner(s)</h5>{winners.map(s=><Party key={s.id} actor={s} type="supplier" nodeOf={nodeOf} openActor={openActor}/>)}</div>
+  </section>
   <p className="hint">An award records a winning bid. It does not prove payment. Verify findings with the original notice.</p>
- </div>
+ </>
 }

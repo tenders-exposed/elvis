@@ -1,67 +1,100 @@
 import {useMemo,useState,type ReactNode} from 'react'
 import {Link,useNavigate} from 'react-router-dom'
 import {useQueryClient} from '@tanstack/react-query'
-import {ArrowDown,ArrowUp,FileDown,Link2,Pencil,Settings,Trash2,X} from 'lucide-react'
+import {ArrowDownWideNarrow,ArrowUpNarrowWide,Check,CircleArrowLeft,Crosshair,FileDown,Link2,Pencil,Search,Settings as Cog,Trash2} from 'lucide-react'
 import {api} from '../api'
 import {download,money} from '../network'
-import type {Award,GraphEdge,GraphNode} from '../types'
-import {Button,Modal,Notice} from '../ui'
+import type {Award,GraphEdge,GraphNode,Settings} from '../types'
+import {Button,Notice} from '../ui'
+import {amount} from './boxFormat'
 import {explain,type NetworkData} from './useNetworkData'
 
 export type Tab='companies'|'government'|'tenders'
-type Row={id:string,name:ReactNode,label:string,count:number,value:number,kind:'actor'|'edge'}
-type Sort={key:'label'|'count'|'value',desc:boolean}
+type Row={id:string,kind:'actor'|'edge',label:string,from?:string,to?:string,value:number,members?:number,type?:'buyer'|'supplier'}
+type SortKey='label'|'from'|'to'|'value'
 
-/** Left panel: title, owner settings, three sortable tabs and the CSV export (old network sidebar). */
-export default function Sidebar({title,data,tab,setTab,nodes,edges,focusAwards,active,openRow,close}:{
- title:ReactNode,data:NetworkData,tab:Tab,setTab:(t:Tab)=>void,nodes:GraphNode[],edges:GraphEdge[],
- focusAwards:Award[],active?:string,openRow:(kind:'actor'|'edge',id:string)=>void,close:()=>void}){
- const [sort,setSort]=useState<Sort>({key:'value',desc:true})
- const [settings,setSettings]=useState(false)
- const byId=useMemo(()=>new Map(nodes.map(n=>[n.id,n])),[nodes])
- const rows=useMemo<Row[]>(()=>{
-  const list:Row[]=tab==='tenders'?edges.map(e=>{const a=byId.get(e.source)?.name??'',b=byId.get(e.target)?.name??''
-   return {id:e.id,kind:'edge',label:a+' → '+b,name:<><span className="dot buyer"/>{a}<span className="arrow"> → </span><span className="dot supplier"/>{b}</>,count:e.count,value:e.value}})
-   :nodes.filter(n=>n.type===(tab==='companies'?'supplier':'buyer')).map(n=>({id:n.id,kind:'actor',label:n.name,
-    name:<>{n.name}{n.members&&<small className="muted"> · group of {n.members.length}</small>}</>,count:n.count,value:n.value}))
-  const dir=sort.desc?-1:1
-  return list.sort((x,y)=>sort.key==='label'?dir*x.label.localeCompare(y.label):dir*(x[sort.key]-y[sort.key]))
- },[tab,nodes,edges,byId,sort])
- const head=(key:Sort['key'],label:string,cls='')=><th className={cls} aria-sort={sort.key===key?(sort.desc?'descending':'ascending'):'none'}>
-  <button onClick={()=>setSort({key,desc:sort.key===key?!sort.desc:key!=='label'})}>{label}{sort.key===key&&(sort.desc?<ArrowDown size={12}/>:<ArrowUp size={12}/>)}</button></th>
- const counts={companies:nodes.filter(n=>n.type==='supplier').length,government:nodes.filter(n=>n.type==='buyer').length,tenders:edges.length}
-
- return <aside className="net-sidebar" aria-label="Network sidebar">
-  <div className="panel-head">
-   <div className="min-w-0 flex-1">{title}</div>
-   <div className="row">
-    {data.project&&<button className="icon" aria-label="Network settings" title="Network settings" onClick={()=>setSettings(true)}><Settings size={19}/></button>}
-    <button className="icon" aria-label="Close sidebar" onClick={close}><X size={20}/></button>
+/** The Elvis 1 network sidebar (network/show/details.hbs + elvis-data-table). */
+export default function Sidebar({head,data,tab,setTab,nodes,edges,settings,focusAwards,active,open,focus,close}:{
+ head:ReactNode,data:NetworkData,tab:Tab,setTab:(t:Tab)=>void,nodes:GraphNode[],edges:GraphEdge[],settings:Settings,
+ focusAwards:Award[],active?:string,open:(kind:'actor'|'edge',id:string)=>void,focus:(kind:'actor'|'edge',id:string)=>void,close:()=>void}){
+ const [editing,setEditing]=useState(false)
+ return <aside id="details-sidebar" className={editing?'network-settings-open':''} aria-label="Network sidebar">
+  <div className="sidebar-header">
+   <h4 className="network-title">
+    <span className="title-text">{data.name||'Untitled Network'}</span>
+    {data.project&&<button className="network-title-settings-toggle" aria-label="Network settings" title="Network settings" onClick={()=>setEditing(!editing)}><Cog size={17}/></button>}
+   </h4>
+   {!editing&&head}
+  </div>
+  {editing&&data.project?<NetworkSettings data={data} done={()=>setEditing(false)}/>:<>
+   <div className="tabs__nav" role="tablist" aria-label="Network lists">
+    {([['companies','Companies','bidder'],['government','Government','buyer'],['tenders','Tenders','relationship']] as const).map(([t,label,fig])=>
+     <button key={t} role="tab" aria-selected={tab===t} className={'tab-button'+(tab===t?' tab-button--active':'')} onClick={()=>setTab(t)}>
+      <span className={'tab-icon figure-'+fig}/><span className="tab-label">{label}</span></button>)}
    </div>
-  </div>
-  <div className="tabs" role="tablist" aria-label="Network lists">
-   {(['companies','government','tenders'] as Tab[]).map(t=><button key={t} role="tab" aria-selected={tab===t} onClick={()=>setTab(t)}>
-    {t==='companies'?'Companies':t==='government'?'Government':'Tenders'}<small>{counts[t]}</small></button>)}
-  </div>
-  <div className="panel-body table-body" role="tabpanel">
-   <table className="net-table">
-    <thead><tr>{head('label',tab==='tenders'?'Government → Company':'Name')}{head('count','Awards','num')}{head('value','Value','num')}</tr></thead>
-    <tbody>{rows.map(r=><tr key={r.id} className={active===r.id?'active':''}>
-     <td><button className="row-link" onClick={()=>openRow(r.kind,r.id)}>{r.name}</button></td><td className="num">{r.count}</td><td className="num">{money(r.value,true)}</td></tr>)}</tbody>
-   </table>
-  </div>
-  <div className="panel-foot">
-   <Button variant="outline" className="h-8" disabled={!focusAwards.length} onClick={()=>download(focusAwards)} title="Download the awards in focus as CSV"><FileDown size={15}/>CSV ({focusAwards.length})</Button>
-  </div>
-  {settings&&data.project&&<SettingsModal data={data} close={()=>setSettings(false)}/>}
+   <button className="closeDetails sidebar-toggle" aria-label="Close sidebar" title="Close sidebar" onClick={close}><CircleArrowLeft size={20}/></button>
+   <DataTable key={tab} tab={tab} nodes={nodes} edges={edges} settings={settings} active={active} open={open} focus={focus}/>
+   <div className="sidebar-foot">
+    <button className="btn-tiny" disabled={!focusAwards.length} onClick={()=>download(focusAwards)} title="Download the awards in focus as CSV"><FileDown size={13}/>CSV ({focusAwards.length})</button>
+   </div>
+  </>}
  </aside>
 }
 
-function SettingsModal({data,close}:{data:NetworkData,close:()=>void}){
+function DataTable({tab,nodes,edges,settings,active,open,focus}:{tab:Tab,nodes:GraphNode[],edges:GraphEdge[],settings:Settings,active?:string,
+ open:(kind:'actor'|'edge',id:string)=>void,focus:(kind:'actor'|'edge',id:string)=>void}){
+ const byId=useMemo(()=>new Map(nodes.map(n=>[n.id,n])),[nodes])
+ const [sort,setSort]=useState<SortKey>('value'),[desc,setDesc]=useState(true),[term,setTerm]=useState('')
+ const relationships=tab==='tenders'
+ const measure=(relationships?settings.edgeSize:settings.nodeSize)==='count'?'Amount of tenders':'Value of tenders'
+ const options:[SortKey,string][]=relationships?[['from','buyer'],['to','bidder'],['value',measure]]:[['label','Name'],['value',measure]]
+ const rows=useMemo<Row[]>(()=>{
+  const list:Row[]=relationships?edges.map(e=>{const from=byId.get(e.source)?.name??'',to=byId.get(e.target)?.name??''
+   return {id:e.id,kind:'edge',label:from+' '+to,from,to,value:settings.edgeSize==='count'?e.count:e.value}})
+   :nodes.filter(n=>n.type===(tab==='companies'?'supplier':'buyer')).map(n=>({id:n.id,kind:'actor',label:n.name,type:n.type,
+    value:settings.nodeSize==='count'?n.count:n.value,members:n.members?.length}))
+  const q=term.trim().toLowerCase()
+  const dir=desc?-1:1
+  return list.filter(r=>!q||r.label.toLowerCase().includes(q)).sort((a,b)=>sort==='value'?dir*(a.value-b.value):dir*String(a[sort]??'').localeCompare(String(b[sort]??'')))
+ },[tab,relationships,nodes,edges,byId,settings,sort,desc,term])
+ return <div className={'tab-panel sidebar-'+(relationships?'relationships':tab==='companies'?'bidders':'buyers')} role="tabpanel">
+  <div className="data-table-filter">
+   <button className="order" aria-label={desc?'Sort ascending':'Sort descending'} title={desc?'Descending':'Ascending'} onClick={()=>setDesc(!desc)}>
+    {desc?<ArrowDownWideNarrow size={18}/>:<ArrowUpNarrowWide size={18}/>}</button>
+   <select aria-label="Sort by" value={sort} onChange={e=>{const k=e.target.value as SortKey;setSort(k);setDesc(k==='value')}}>
+    {options.map(([k,label])=><option key={k} value={k}>{label}</option>)}
+   </select>
+  </div>
+  <div className="data-table-search"><Search size={16}/><input type="search" placeholder="search an actor.." aria-label="Search an actor" value={term} onChange={e=>setTerm(e.target.value)}/></div>
+  <div className="data-table">
+   {rows.map(r=><div key={r.id} className={'data-row'+(active===r.id?' selected':'')}>
+    <div className="item-figure">
+     {r.members&&<span className="containedNodes">{r.members}</span>}
+     <button className={'item-figure-circle '+(r.kind==='edge'?'relationship':r.type)} aria-label={'Show '+(r.kind==='edge'?r.from+' and '+r.to:r.label)+' on the network'} title={r.value.toLocaleString('en-US')} data-value={r.value} onClick={()=>focus(r.kind,r.id)}>
+      <small>{amount(r.value,0)}</small><Crosshair className="item-zoom-to" size={16}/></button>
+    </div>
+    <button className="item-name" onClick={()=>open(r.kind,r.id)}>
+     {r.kind==='edge'?<><small className="item-entity"><span className="figure-buyer small"/>{r.from}</small><small className="item-entity"><span className="figure-bidder small"/>{r.to}</small></>:r.label}
+    </button>
+   </div>)}
+   {!rows.length&&<p className="hint empty-rows">{term?`No actor matches “${term}”.`:'Nothing to list.'}</p>}
+  </div>
+ </div>
+}
+
+function NetworkSettings({data,done}:{data:NetworkData,done:()=>void}){
  const p=data.project!
  const navigate=useNavigate(),cache=useQueryClient()
+ const [name,setName]=useState(p.name),[synopsis,setSynopsis]=useState(p.synopsis)
  const [confirm,setConfirm]=useState(false),[failure,setFailure]=useState<unknown>(null)
- const run=(edit:Parameters<NetworkData['update']>[0])=>{setFailure(null);data.update(edit).catch(setFailure)}
+ const run=(edit:Parameters<NetworkData['update']>[0])=>{setFailure(null);return data.update(edit).catch(e=>{setFailure(e);throw e})}
+ function save(){
+  const edit:{name?:string,synopsis?:string}={}
+  if(name.trim()&&name.trim()!==p.name)edit.name=name.trim()
+  if(synopsis.trim()!==p.synopsis)edit.synopsis=synopsis.trim()
+  if(!Object.keys(edit).length)return done()
+  run(edit).then(done,()=>{})
+ }
  const f=p.filters
  const extra:[string,string][]=[]
  if(f.query)extra.push(['Keywords',f.query])
@@ -71,31 +104,26 @@ function SettingsModal({data,close}:{data:NetworkData,close:()=>void}){
   try{await api('/networks/'+p.id,'DELETE');cache.invalidateQueries({queryKey:['projects']});cache.invalidateQueries({queryKey:['gallery']});navigate('/network/list')}
   catch(e){setFailure(e)}
  }
- return <Modal title="Network settings" close={close}>
-  <div className="stack settings">
-   <form className="row gap-2 items-end" onSubmit={e=>{e.preventDefault();run({name:String(new FormData(e.currentTarget).get('name')).trim()})}}>
-    <label className="flex-1">Name<input name="name" required maxLength={120} defaultValue={p.name}/></label><Button variant="outline" disabled={data.saving}>Rename</Button>
-   </form>
-   <form className="stack" onSubmit={e=>{e.preventDefault();run({synopsis:String(new FormData(e.currentTarget).get('synopsis')).trim()})}}>
-    <label>Description<textarea name="synopsis" rows={3} maxLength={500} defaultValue={p.synopsis} placeholder="What does this network show?"/></label>
-    <Button variant="outline" className="justify-self-start" disabled={data.saving}>Save description</Button>
-   </form>
-   <section className="stack">
-    <h3 className="panel-h3">Sharing</h3>
-    {p.share?<><p className="hint">Anyone with the link can view this network read-only.</p>
-     <input readOnly aria-label="Share link" value={location.origin+'/shared/'+p.share} onFocus={e=>e.currentTarget.select()}/>
-     <Button variant="danger" className="justify-self-start" disabled={data.saving} onClick={()=>run({public:false})}>Revoke link</Button></>
-    :<Button className="justify-self-start" disabled={data.saving} onClick={()=>run({public:true})}><Link2 size={15}/>Create share link</Button>}
-    <label className="switch"><input type="checkbox" role="switch" checked={p.gallery} disabled={!p.share||data.saving} onChange={e=>run({gallery:e.target.checked})}/>List in gallery</label>
-    {!p.share&&<p className="hint">Create a share link before listing in the gallery.</p>}
-   </section>
-   {extra.length>0&&<section><h3 className="panel-h3">Other filters</h3><dl className="detail">{extra.map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>}
-   <div className="row gap-2 wrap">
-    <Link className="btn-small" to={'/network/new?project='+p.id}><Pencil size={14}/>Edit query</Link>
-    {!confirm?<Button variant="ghost" onClick={()=>setConfirm(true)}><Trash2 size={15}/>Delete network</Button>
-     :<Button variant="danger" onClick={remove}><Trash2 size={15}/>Delete “{p.name}” for good</Button>}
-   </div>
-   {failure!=null&&<Notice error={explain(failure,'the project')}/>}
+ return <div className="network-settings" role="region" aria-label="Network settings">
+  <button className="network-settings-save" aria-label="Save settings" title="Save" disabled={data.saving} onClick={save}><Check size={18}/></button>
+  <h4>Network Settings</h4>
+  <label className="input-prefix"><Pencil size={15}/><input aria-label="Name" maxLength={120} value={name} placeholder="My Project Name" onChange={e=>setName(e.target.value)}/></label>
+  <label className="input-prefix"><Pencil size={15}/><input aria-label="Description" maxLength={500} value={synopsis} placeholder="My Project Description" onChange={e=>setSynopsis(e.target.value)}/></label>
+  <section className="stack">
+   <h5>Sharing</h5>
+   {p.share?<><p className="hint">Anyone with the link can view this network read-only.</p>
+    <input readOnly aria-label="Share link" value={location.origin+'/shared/'+p.share} onFocus={e=>e.currentTarget.select()}/>
+    <Button variant="danger" className="justify-self-start h-8" disabled={data.saving} onClick={()=>run({public:false}).catch(()=>{})}>Revoke link</Button></>
+   :<Button className="justify-self-start h-8" disabled={data.saving} onClick={()=>run({public:true}).catch(()=>{})}><Link2 size={15}/>Create share link</Button>}
+   <label className="switch"><input type="checkbox" role="switch" checked={p.gallery} disabled={!p.share||data.saving} onChange={e=>run({gallery:e.target.checked}).catch(()=>{})}/>List in gallery</label>
+   {!p.share&&<p className="hint">Create a share link before listing in the gallery.</p>}
+  </section>
+  {extra.length>0&&<section><h5>Other filters</h5><dl className="detail">{extra.map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>}
+  <div className="row gap-2 wrap">
+   <Link className="btn-small" to={'/network/new?project='+p.id}><Pencil size={14}/>Edit query</Link>
+   {!confirm?<Button variant="ghost" onClick={()=>setConfirm(true)}><Trash2 size={15}/>Delete network</Button>
+    :<Button variant="danger" onClick={remove}><Trash2 size={15}/>Delete “{p.name}” for good</Button>}
   </div>
- </Modal>
+  {failure!=null&&<Notice error={explain(failure,'the project')}/>}
+ </div>
 }

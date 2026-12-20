@@ -1,6 +1,6 @@
-import {useEffect,useMemo,useRef,useState,type CSSProperties,type FormEvent} from 'react'
+import {useEffect,useMemo,useRef,useState,type FormEvent} from 'react'
 import {Link,useLocation,useParams,useSearchParams} from 'react-router-dom'
-import {Copy,Link2,PanelLeftOpen,Pencil,Save} from 'lucide-react'
+import {CircleArrowRight,Copy,Link2,Pencil,Save} from 'lucide-react'
 import Graph,{type GraphHandle} from '../Graph'
 import {decodeDraft,draftSearch,encodeDraft} from '../draft'
 import {money,project as aggregate} from '../network'
@@ -45,22 +45,34 @@ function Network({mode}:{mode:Mode}){
  const nodes=useMemo(()=>new Map(network.nodes.map(n=>[n.id,n])),[network])
  const edges=useMemo(()=>new Map(network.edges.map(e=>[e.id,e])),[network])
  const names=useMemo(()=>new Map(awards.flatMap(a=>[[a.buyer.id,a.buyer.name],[a.supplier.id,a.supplier.name]])),[awards])
+ // Which canvas node shows an actor: itself, or the cluster it was merged into.
+ const nodeOf=useMemo(()=>{const m=new Map<string,string>();for(const n of network.nodes)for(const id of n.members??[n.id])m.set(id,n.id);return (id:string)=>m.get(id)},[network])
  const link=edge?edges.get(edge):undefined
  const picked=selected.map(id=>nodes.get(id)).filter((n):n is GraphNode=>!!n)
  const total=awards.reduce((s,a)=>s+a.value,0)
  const editQuery=mode.kind==='project'?'/network/new?project='+mode.id
   :filters?'/network/new?from='+encodeURIComponent(encodeDraft({filters,settings,name})):'/network/new'
 
- // Linkable state: ?tab=&actor=&edge=&contract= next to the draft's own parameters.
+ // Linkable state: ?sidebar=0&tab=&actor=&edge=&contract= next to the draft's own parameters.
+ // As in Elvis 1 the sidebar starts open, except on phones where it would cover the graph.
  const tab=(['companies','government','tenders'].includes(params.get('tab')??'')?params.get('tab'):'companies') as Tab
  const actor=params.get('actor'),edgeParam=params.get('edge'),contract=params.get('contract')
  const target:Target|undefined=actor?{kind:'actor',id:actor}:edgeParam?{kind:'edge',id:edgeParam}:undefined
- const sidebar=params.has('tab')
+ const wide=useMemo(()=>typeof matchMedia!=='function'||matchMedia('(min-width: 761px)').matches,[])
+ const sidebar=params.has('sidebar')?params.get('sidebar')!=='0':wide
  function setUrl(patch:Record<string,string|null>){
   setParams(prev=>{const next=new URLSearchParams(prev);for(const [k,v] of Object.entries(patch))v===null?next.delete(k):next.set(k,v);return next},{replace:true})
  }
  function openRow(kind:'actor'|'edge',id:string){
   if(kind==='actor'){focus(id);setUrl({actor:id,edge:null,contract:null})}else{pickEdge(id);setUrl({edge:id,actor:null,contract:null})}
+ }
+ // The crosshair on a sidebar row: select it and bring it into view beside the open panels.
+ function zoomTo(kind:'actor'|'edge',id:string){
+  const e=edges.get(id),ids=kind==='actor'?[id]:e?[e.source,e.target]:[]
+  if(kind==='actor')focus(id);else pickEdge(id)
+  const canvas=document.querySelector('.net-canvas')?.getBoundingClientRect()
+  const right=Math.max(0,...[...document.querySelectorAll('#details-sidebar,#details-info')].map(p=>p.getBoundingClientRect().right))
+  graph.current?.focus(ids,canvas?right-canvas.left:0)
  }
  // A linked actor or connection is selected on the canvas once the network is there.
  const linked=useRef(false)
@@ -104,9 +116,8 @@ function Network({mode}:{mode:Mode}){
    {status(data.saveError)===409&&<Button variant="outline" className="h-8" onClick={data.reload}>Reload project</Button>}</div>}
  </>
  const details=!!(target||contract)
- const inset=(sidebar?1:0)+(details?1:0)
 
- return <div className={'network-page'+(sidebar?' with-sidebar':'')+(details?' with-details':'')} style={{'--panels':inset} as CSSProperties}>
+ return <div className={'network-page'+(sidebar?' with-sidebar':'')+(details?' with-details':'')}>
   <div className="net-canvas">
    {data.status==='loading'?<p className="empty" role="status">Please wait, the network is being loaded...</p>
    :!awards.length?<div className="empty"><h2>No awards match</h2><p>Try wider criteria.</p>{!readOnly&&<Link className="btn-large" to={editQuery}>Edit query</Link>}</div>
@@ -114,14 +125,14 @@ function Network({mode}:{mode:Mode}){
      selected={link?[link.source,link.target]:selected} onSelect={select} onEdge={pickEdge}/>}
   </div>
 
-  {sidebar?<Sidebar title={<div className="sidebar-title">{title}</div>} data={data} tab={tab} setTab={t=>setUrl({tab:t})}
-    nodes={network.nodes} edges={network.edges} focusAwards={focusAwards} active={actor??edgeParam??undefined} openRow={openRow}
-    close={()=>setUrl({tab:null})}/>
+  {sidebar?<Sidebar head={<div className="sidebar-title">{title}</div>} data={data} tab={tab} setTab={t=>setUrl({tab:t})}
+    nodes={network.nodes} edges={network.edges} settings={settings} focusAwards={focusAwards} active={actor??edgeParam??undefined}
+    open={openRow} focus={zoomTo} close={()=>setUrl({sidebar:'0',actor:null,edge:null,contract:null})}/>
   :<><div className="net-title">{title}</div>
-   {awards.length>0&&<button className="sidebar-toggle" aria-label="Open sidebar" title="Companies, governments and tenders" onClick={()=>setUrl({tab})}><PanelLeftOpen size={20}/></button>}</>}
+   {awards.length>0&&<button id="sidebar-toggle" aria-label="Open sidebar" title="Companies, governments and tenders" onClick={()=>setUrl({sidebar:'1'})}><CircleArrowRight size={16}/></button>}</>}
 
-  {details&&<Details target={target} contract={contract??undefined} awards={awards} nodes={nodes} edges={edges} names={names}
-   openContract={id=>setUrl({contract:id})}
+  {details&&<Details target={target} contract={contract??undefined} awards={awards} nodes={nodes} edges={edges} nodeOf={nodeOf}
+   openActor={id=>openRow('actor',id)} openContract={id=>setUrl({contract:id})}
    back={()=>contract&&target?setUrl({contract:null}):setUrl({actor:null,edge:null,contract:null})}
    close={()=>setUrl({actor:null,edge:null,contract:null})}/>}
 

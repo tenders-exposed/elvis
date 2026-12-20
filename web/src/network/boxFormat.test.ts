@@ -1,12 +1,20 @@
 import {expect,test} from 'vitest'
-import {amount,medianBids} from './boxFormat'
+import {amount,euros,medianBids} from './boxFormat'
 
-test('amount follows the old 0,0[.]00 a format',()=>{
- expect(amount(16_320_000)).toBe('16.32m')
- expect(amount(2_500)).toBe('2.5k')
- expect(amount(1_200_000_000)).toBe('1.2b')
+test('amount follows numeral "0,0[.]00 a", uppercased like the old helper',()=>{
+ expect(amount(16_310_000)).toBe('16.31 M')
+ expect(amount(2_500)).toBe('2.5 K')
+ expect(amount(1_200_000_000)).toBe('1.2 B')
  expect(amount(7)).toBe('7')
- expect(amount(999.5)).toBe('999.5')
+ expect(amount(0)).toBe('0')
+})
+test('amount with no decimals follows the sidebar "0,0[.]a"',()=>{
+ expect(amount(16_310_000,0)).toBe('16M')
+ expect(amount(6,0)).toBe('6')
+ expect(amount(317_400,0)).toBe('317K')
+})
+test('euros follows "0,0.00 €"',()=>{
+ expect(euros(8_879_000)).toBe('8,879,000.00 €')
 })
 test('medianBids ignores missing counts',()=>{
  expect(medianBids([{bidsCount:3},{bidsCount:1},{bidsCount:null},{bidsCount:8}])).toBe(3)

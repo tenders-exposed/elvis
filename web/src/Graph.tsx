@@ -2,7 +2,7 @@ import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type P
 import { Download, Maximize, Minus, Plus, Type } from 'lucide-react'
 import type { GraphNode, GraphEdge, Settings } from './types'
 import { defaultSettings } from './draft'
-import { buildNetwork, fitView, zoomAt, type XY } from './graphLayout'
+import { buildNetwork, fitView, focusView, zoomAt, type Vertex, type XY } from './graphLayout'
 import { locate, paint, palettes, type Hit } from './graphScene'
 import { useTheme } from './theme'
 import './Graph.css'
@@ -23,6 +23,8 @@ export type GraphHandle = {
   exportPng:(width:number,height:number)=>void
   fit:()=>void
   zoom:(factor:number)=>void
+  /** Move the camera to these nodes, keeping clear of left-hand panels `inset` px wide. */
+  focus:(ids:string[],inset?:number)=>void
   size:()=>{width:number,height:number}
 }
 
@@ -192,7 +194,11 @@ export default function Graph({nodes,edges,selected,onSelect,onEdge,settings=def
     paint(image.getContext('2d')!,network,fitView(network.points,width,height),{width,height},selected,null,labels,1,palette)
     save(image)
   }
-  useImperativeHandle(ref,()=>({exportPng,fit,zoom,size:()=>size}))
+  function focus(ids:string[],inset=0) {
+    const points=ids.map(id=>network.byId.get(id)).filter((p):p is Vertex=>!!p)
+    setView(v=>focusView(points,v,size.width,size.height,Math.min(inset,size.width*.7)))
+  }
+  useImperativeHandle(ref,()=>({exportPng,fit,zoom,focus,size:()=>size}))
   const edge=hover?.kind==='edge'?network.links.find(l=>l.id===hover.id):null
   const title=edge?edge.source.name+' → '+edge.target.name:hover?network.byId.get(hover.id)?.name:undefined
   return <div className="elvis-graph">

@@ -1,7 +1,7 @@
 export type Actor={id:string,name:string}
 export type GraphNode=Actor & {type:'buyer'|'supplier',value:number,count:number,members?:string[]}
 export type GraphEdge={id:string,source:string,target:string,value:number,count:number,tenders:string[]}
-export type Award={id:string,tenderId:string,title:string,year:number,country:string,countryName:string,cpv:string,cpvName:string,value:number,buyer:Actor,supplier:Actor,date:string,description:string,synthetic:boolean,bidsCount?:number|null,procedureType?:string|null}
+export type Award={id:string,tenderId:string,title:string,year:number,country:string,countryName:string,cpv:string,cpvName:string,value:number,buyer:Actor,supplier:Actor,date:string,description:string,synthetic:boolean,bidsCount?:number|null,procedureType?:string|null,buyers?:Actor[],suppliers?:Actor[]}
 export type Group=Actor & {members:string[]}
 export type Filters={demo:boolean,countries?:string[],years?:number[],cpvs?:string[],actors?:string[],minValue?:number,maxValue?:number,query?:string}
 export type Facets={countries:{code:string,name:string}[],years:number[],cpvs:{code:string,name:string}[],actors:(Actor&{type:string})[]}

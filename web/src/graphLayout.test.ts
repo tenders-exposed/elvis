@@ -1,6 +1,6 @@
 import {locate} from './graphScene'
 import { describe, expect, it } from 'vitest'
-import { buildNetwork, fitView, pointOnCurve, zoomAt } from './graphLayout'
+import { buildNetwork, fitView, focusView, pointOnCurve, zoomAt } from './graphLayout'
 import type { GraphNode, GraphEdge } from './types'
 
 const nodes: GraphNode[] = Array.from({ length: 16 }, (_, i) => ({
@@ -94,4 +94,22 @@ describe('measure-based sizing', () => {
     expect(width('count', 'many')).toBeGreaterThan(width('count', 'big'))
     expect(width('value', 'big')).toBeGreaterThan(width('value', 'many'))
   })
+})
+
+describe('focusView',()=>{
+ const pt=(x:number,y:number)=>({id:String(x),name:'',type:'buyer' as const,value:1,count:1,x,y,radius:10})
+ it('centres one node in the visible area right of the panels, never zooming out',()=>{
+  const v=focusView([pt(100,50)],{x:0,y:0,scale:.5},1000,600,400)
+  expect(v.scale).toBe(1)
+  expect(100*v.scale+v.x).toBeCloseTo(700)
+  expect(50*v.scale+v.y).toBeCloseTo(300)
+ })
+ it('keeps a closer zoom when already zoomed in',()=>{
+  expect(focusView([pt(0,0)],{x:0,y:0,scale:3},800,600,0).scale).toBe(3)
+ })
+ it('fits several nodes inside the visible area',()=>{
+  const v=focusView([pt(0,0),pt(200,0)],{x:0,y:0,scale:1},1000,600,400)
+  const left=-10*v.scale+v.x,right=210*v.scale+v.x
+  expect(left).toBeGreaterThanOrEqual(400);expect(right).toBeLessThanOrEqual(1000)
+ })
 })
