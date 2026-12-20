@@ -11,8 +11,8 @@ This repository is the web client. The API and the data importers are in [tender
 
 | Branch | What it is |
 |---|---|
-| `2.0` (default) | Elvis 2.0: a React client in [`web/`](web/), talking to the FastAPI service in `elvis-backend/v2`. |
-| `master`, `develop`, `defense-elvis` | Elvis 1: the Ember app, which is also still at the root of `2.0` for reference. It talks to the legacy Node API. |
+| `main` (default) | Elvis 2.0: a React client in [`web/`](web/), talking to the FastAPI service in elvis-backend's `v2/`. |
+| `legacy` | Elvis 1: the Ember app, which talks to elvis-backend's `legacy` branch. `develop` and `defense-elvis` are older Elvis 1 lines. |
 
 ## What it does
 
@@ -27,7 +27,7 @@ This repository is the web client. The API and the data importers are in [tender
 
 ## Running it
 
-Start the API first: see [elvis-backend's README](https://github.com/tenders-exposed/elvis-backend/tree/2.0/v2). Then, with Node 22 or later:
+Start the API first: see [elvis-backend's README](https://github.com/tenders-exposed/elvis-backend/tree/main/v2). Then, with Node 22 or later:
 
 ```sh
 cd web
