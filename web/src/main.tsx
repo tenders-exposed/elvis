@@ -6,18 +6,18 @@ import '@fontsource/roboto-condensed/700.css'
 import './styles.css'
 import {createRoot} from 'react-dom/client'
 import {BrowserRouter,Link,Navigate,NavLink,Route,Routes,useNavigate,useLocation} from 'react-router-dom'
-import {QueryClient,QueryClientProvider,useQueryClient,useQuery} from '@tanstack/react-query'
-import {Moon,Sun,Network,FolderClosed,Info,MessagesSquare,LogOut,UserRound,Trash2,Pencil} from 'lucide-react'
+import {QueryClient,QueryClientProvider,useQueryClient} from '@tanstack/react-query'
+import {Moon,Sun,Network,FolderClosed,Info,MessagesSquare,LogOut,UserRound} from 'lucide-react'
 import {useState} from 'react'
 import Account from './Account'
 import {api,useSession} from './api'
 import {useTheme} from './theme'
 import NetworkPage from './network/NetworkPage'
 import Welcome from './pages/Welcome'
+import Projects from './pages/Projects'
 import QueryBuilder from './pages/QueryBuilder'
 import {About,Contact,Gallery,Terms} from './pages/Static'
-import type {Project} from './types'
-import {Button,Modal,Notice} from './ui'
+import {Notice} from './ui'
 
 const client=new QueryClient({defaultOptions:{queries:{retry:1,refetchOnWindowFocus:false}}})
 function Nav(){
@@ -38,22 +38,6 @@ function Nav(){
  {error?<span role="alert">API offline</span>:user?<><Link className="row user" to="/account"><UserRound/>{user.name}</Link><button className="icon" title="Sign out" aria-label="Sign out" onClick={logout}><LogOut/></button></>:<><Link className="login" to="/account/login">Login</Link><Link className="signup" to="/account/new">Register</Link></>}
  </div></header>
  {failure&&<Notice error={failure}/>}</>
-}
-function Projects(){
- const session=useSession(),cache=useQueryClient()
- const {data,error}=useQuery({queryKey:['projects',session.data?.user?.id],queryFn:()=>api<Project[]>('/networks'),enabled:!!session.data?.user})
- const [action,setAction]=useState<{project:Project,remove:boolean}>(),[failure,setFailure]=useState('')
- if(session.isPending)return <p className="center">Loading…</p>
- if(session.error||error)return <Notice error={session.error||error}/>
- return <section className="page"><div className="row justify-between"><h1>My projects</h1><Link to="/network/new" className="signup">New network</Link></div>
- {!session.data?.user?<p>Sign in to save investigations and return to them later. <Link to="/account/login">Sign in</Link></p>:!data?<p>Loading projects…</p>:!data.length?<p>No saved projects yet. <Link to="/">Explore the network</Link> and save your first investigation.</p>:
- data.map(project=><article key={project.id} className="project row">
- <Link to={'/network/'+project.id} className="flex-1"><h3>{project.name}</h3><small>{project.ids.length} awards · {project.filters.demo?'Sample':'Imported'} · {new Date(project.updated).toLocaleDateString()} {project.share?'· Shared':''}</small></Link>
- <button className="icon" aria-label="Rename project" onClick={()=>{setAction({project,remove:false});setFailure('')}}><Pencil/></button><button className="icon" aria-label="Delete project" onClick={()=>{setAction({project,remove:true});setFailure('')}}><Trash2/></button></article>)}
- {action&&<Modal title={action.remove?'Delete project?':'Rename project'} close={()=>setAction(undefined)}><form onSubmit={async e=>{e.preventDefault();const p=action.project;try{await api('/networks/'+p.id,action.remove?'DELETE':'PATCH',action.remove?undefined:{revision:p.revision,name:new FormData(e.currentTarget).get('name')});cache.invalidateQueries({queryKey:['projects']});cache.removeQueries({queryKey:['/networks/'+p.id]});setAction(undefined)}catch(e){setFailure(String(e))}}}>
- {action.remove?<p>This removes {action.project.name} and revokes any shared link.</p>:<input name="name" aria-label="Name" defaultValue={action.project.name} required maxLength={120}/>}
- {failure&&<Notice error={failure}/>}<Button className="mt-4" variant={action.remove?'danger':'default'}>{action.remove?'Delete':'Rename'}</Button></form></Modal>}
- </section>
 }
 function App(){
  const {pathname}=useLocation()

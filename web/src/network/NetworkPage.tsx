@@ -33,7 +33,7 @@ export default function NetworkPage(){
 function Network({mode}:{mode:Mode}){
  const data=useNetworkData(mode)
  const {awards,filters,settings,name,readOnly,dirty}=data
- const {selected,edge,groups,panel,select,focus,pickEdge,setGroups,setPanel}=useWorkspace()
+ const {selected,edge,groups,select,focus,pickEdge,setGroups}=useWorkspace()
  const graph=useRef<GraphHandle>(null)
  const tour=useTour()
  const [dialog,setDialog]=useState<Dialog>(null)
@@ -53,7 +53,7 @@ function Network({mode}:{mode:Mode}){
  const tab=(['companies','government','tenders'].includes(params.get('tab')??'')?params.get('tab'):'companies') as Tab
  const actor=params.get('actor'),edgeParam=params.get('edge'),contract=params.get('contract')
  const target:Target|undefined=actor?{kind:'actor',id:actor}:edgeParam?{kind:'edge',id:edgeParam}:undefined
- const sidebar=panel==='sidebar'||params.has('tab')
+ const sidebar=params.has('tab')
  function setUrl(patch:Record<string,string|null>){
   setParams(prev=>{const next=new URLSearchParams(prev);for(const [k,v] of Object.entries(patch))v===null?next.delete(k):next.set(k,v);return next},{replace:true})
  }
@@ -114,9 +114,9 @@ function Network({mode}:{mode:Mode}){
 
   {sidebar?<Sidebar title={<div className="sidebar-title">{title}</div>} data={data} tab={tab} setTab={t=>setUrl({tab:t})}
     nodes={network.nodes} edges={network.edges} focusAwards={focusAwards} active={actor??edgeParam??undefined} openRow={openRow}
-    close={()=>{setPanel('none');setUrl({tab:null})}}/>
+    close={()=>setUrl({tab:null})}/>
   :<><div className="net-title">{title}</div>
-   {awards.length>0&&<button className="sidebar-toggle" aria-label="Open sidebar" title="Companies, governments and tenders" onClick={()=>{setPanel('sidebar');setUrl({tab})}}><PanelLeftOpen size={20}/></button>}</>}
+   {awards.length>0&&<button className="sidebar-toggle" aria-label="Open sidebar" title="Companies, governments and tenders" onClick={()=>setUrl({tab})}><PanelLeftOpen size={20}/></button>}</>}
 
   {details&&<Details target={target} contract={contract??undefined} awards={awards} nodes={nodes} edges={edges} names={names}
    openContract={id=>setUrl({contract:id})}

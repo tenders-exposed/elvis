@@ -63,6 +63,16 @@ a.project-item:hover { border-color: var(--accent); color: var(--ink); }
 .project-description { color: rgb(var(--fg) / .75); margin-top: 4px; }
 .project-meta { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 8px; color: var(--muted); font-size: 13px; }
 
+.center-head { display: grid; justify-items: center; gap: 18px; margin-bottom: 26px; text-align: center; }
+.center-head .btn-large { gap: 8px; }
+.project-row { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 18px; align-items: center; }
+.project-name a { color: var(--ink); text-decoration: none; }
+.project-name a:hover { color: var(--accent); }
+.project-specs { display: grid; gap: 3px; justify-items: end; color: rgb(var(--fg) / .75); font-size: 13.5px; text-align: right; }
+.project-specs .codes { font-weight: 700; letter-spacing: .05em; color: var(--ink); }
+.project-actions { display: flex; gap: 2px; }
+@media (max-width: 760px) { .project-row { grid-template-columns: 1fr auto; } .project-specs { grid-column: 1; grid-row: 2; justify-items: start; text-align: left; } }
+
 /* Footer */
 .site-footer { background: var(--chrome); border-top: 1px solid var(--line); margin-top: auto; }
 .footer-main { width: min(1000px, calc(100% - 40px)); margin: 0 auto; padding: 44px 0; display: grid; grid-template-columns: 1fr 1.3fr auto; gap: 30px; align-items: start; }
