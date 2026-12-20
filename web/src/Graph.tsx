@@ -3,6 +3,7 @@ import { DataSet, Network, type IdType } from 'vis-network/standalone'
 import type { GraphNode, GraphEdge, Settings } from './types'
 import { defaultSettings } from './draft'
 import { BACKGROUND, visEdges, visNodes, visOptions } from './visGraph'
+import type { LayoutMessage } from './layout.worker'
 import { useTheme } from './theme'
 import './Graph.css'
 
@@ -29,6 +30,10 @@ export type GraphHandle = {
   physics:()=>boolean
   size:()=>{width:number,height:number}
 }
+/** Above this many connections, edges stop carrying their own physics bodies (smooth: continuous)
+ *  and vis's physics runs in a worker (physics.ts, step for step the same) instead of on the page. */
+const LARGE=1500
+type Body = { body:{ nodes:Record<string,{x:number,y:number}|undefined> } }
 type Info = { ms:number, iterations:number, nodes:number, edges:number }
 
 /** The network, drawn by vis.js with Elvis 1's options (app/controllers/network/show.js). */
@@ -40,6 +45,14 @@ export default function Graph({nodes,edges,selected,edge,onSelect,onEdge,setting
   const [info,setInfo]=useState<Info|null>(null)
   const moving=useRef(true)
   const count=useRef(0)
+  // The worker laying out a large network: 'stabilizing' behind the loading bar, then 'live'.
+  const worker=useRef<{worker:Worker,phase:'stabilizing'|'live'}|null>(null)
+  const stopWorker=()=>{ worker.current?.worker.terminate(); worker.current=null }
+  /** Hands the network back to vis, whose physics then runs as in Elvis 1. */
+  const release=()=>{
+    stopWorker()
+    if(moving.current) vis.current?.setOptions({physics:{enabled:true}})
+  }
   const handlers=useRef({onSelect,onEdge})
   handlers.current={onSelect,onEdge}
 
@@ -62,22 +75,73 @@ export default function Graph({nodes,edges,selected,edge,onSelect,onEdge,setting
       else if(edges.length) handlers.current.onEdge(String(edges[0]))
       else handlers.current.onSelect(null,false)
     })
+    // Grabbing a node while the worker settles the network hands it back to vis at once.
+    network.on('dragStart',({nodes}:{nodes:IdType[]})=>{ if(nodes.length&&worker.current?.phase==='live') release() })
     vis.current=network
-    return ()=>{ network.destroy(); vis.current=null }
+    if(import.meta.env.DEV) Object.assign(window,{__vis:network})
+    return ()=>{ stopWorker(); network.destroy(); vis.current=null }
   },[])
 
   // New data restarts the stabilization, with its loading bar, as a new Elvis 1 network did.
   useEffect(()=>{
     const network=vis.current!
+    const started=performance.now()
+    stopWorker()
     count.current=edges.length
     setProgress(0)
     setInfo(null)
     moving.current=true
-    network.setOptions({physics:{enabled:true}})
+    const large=edges.length>LARGE
+    network.setOptions({physics:{enabled:!large},edges:{smooth:visOptions(theme,large).edges.smooth}})
     network.setData({nodes:new DataSet<object>(visNodes(nodes,settings)),edges:new DataSet<object>(visEdges(edges,settings))})
-  },[nodes,edges,settings])
+    if(!large) return
+    // vis has placed the nodes; its stabilization continues from there in the worker, in vis's node
+    // and edge order, so that the result is the one vis would reach.
+    const ids=nodes.map(n=>n.id),index=new Map(ids.map((id,i)=>[id,i]))
+    const start=network.getPositions(ids)
+    const x=Float64Array.from(ids,id=>start[id].x),y=Float64Array.from(ids,id=>start[id].y)
+    const links:number[]=[]
+    for(const e of edges) {
+      const a=index.get(e.source),b=index.get(e.target)
+      if(a!==undefined&&b!==undefined&&a!==b) links.push(a,b)
+    }
+    const bodies=(network as unknown as Body).body.nodes
+    const apply=(px:Float64Array,py:Float64Array)=>{
+      ids.forEach((id,i)=>{ const n=bodies[id]; if(n){ n.x=px[i]; n.y=py[i] } })
+      network.redraw()
+    }
+    // Frames arrive faster than a big network can be drawn: draw only the latest, once per frame.
+    let pending:[Float64Array,Float64Array]|null=null,raf=0
+    const later=(px:Float64Array,py:Float64Array)=>{
+      pending=[px,py]
+      raf||=requestAnimationFrame(()=>{ raf=0; if(pending&&worker.current===job) apply(...pending); pending=null })
+    }
+    const job={worker:new Worker(new URL('./layout.worker.ts',import.meta.url),{type:'module'}),phase:'stabilizing' as 'stabilizing'|'live'}
+    worker.current=job
+    job.worker.onmessage=({data:m}:MessageEvent<LayoutMessage>)=>{
+      if(worker.current!==job) return
+      if(m.kind==='progress') setProgress(Math.min(99,Math.round(m.done/m.total*100)))
+      else if(m.kind==='stabilized') {
+        apply(m.x,m.y)
+        network.fit()
+        setProgress(100)
+        setInfo({ms:Math.ceil(performance.now()-started),iterations:m.iterations,nodes:ids.length,edges:edges.length})
+        job.phase='live'
+        if(!moving.current) stopWorker()
+      }
+      else if(m.kind==='frame') later(m.x,m.y)
+      else { cancelAnimationFrame(raf); apply(m.x,m.y); release() }
+    }
+    job.worker.postMessage({x,y,links:Uint32Array.from(links),iterations:1000},[x.buffer,y.buffer])
+    return ()=>{ cancelAnimationFrame(raf); stopWorker() }
+  },[nodes,edges,settings]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Only on a theme switch: the network was created with the theme's colours, and re-applying
+  // them walks every edge, which on a big network costs a visible fraction of a second.
+  const painted=useRef(useTheme.getState().theme)
   useEffect(()=>{
+    if(painted.current===theme) return
+    painted.current=theme
     const {nodes,edges}=visOptions(theme)
     vis.current?.setOptions({nodes:{font:nodes.font},edges:{color:edges.color,font:edges.font}})
   },[theme])
@@ -150,7 +214,10 @@ export default function Graph({nodes,edges,selected,edge,onSelect,onEdge,setting
     },
     physics:()=>{
       moving.current=!moving.current
-      vis.current?.setOptions({physics:{enabled:moving.current}})
+      if(worker.current) {
+        // still laid out by the worker: stopping ends its live phase (the stabilization finishes first)
+        if(!moving.current&&worker.current.phase==='live') stopWorker()
+      } else vis.current?.setOptions({physics:{enabled:moving.current}})
       return moving.current
     },
   }))

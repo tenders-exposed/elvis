@@ -11,7 +11,7 @@ export const COLOURS={supplier:'rgb(36, 243, 255)',buyer:'rgb(246, 49, 136)'}
 export const BACKGROUND={dark:'#1a1a1c',light:'#f7f7f8'}
 
 // app/controllers/network/show.js networkOptions in Elvis 1
-export function visOptions(theme:Theme){
+export function visOptions(theme:Theme,large=false){
  return {
   nodes:{shape:'dot',scaling:{min:5,max:30},font:{face:'Roboto Condensed',size:9,color:INK[theme]}},
   edges:{
@@ -19,6 +19,7 @@ export function visOptions(theme:Theme){
    color:{...LINK[theme]},
    font:{face:'Roboto Condensed',size:8,color:INK[theme],strokeWidth:0},
    scaling:{label:{enabled:false}},
+   smooth:large?{enabled:true,type:'continuous',roundness:.5}:{enabled:true,type:'dynamic',roundness:.5},
   },
   layout:{improvedLayout:true},
   physics:{
