@@ -73,6 +73,20 @@ export function emphasis(network:Network, selected:string[], hover:Hit, edge?:st
   return {focus,lit,active,related,dim:lit.size>0}
 }
 
+/** Which flag marks to draw: one per 28px screen cell, emphasised ones first, so that on a
+ *  big network seen whole they cannot bury the graph. Returns indices into marks. */
+export function flagSlots(marks:{x:number,y:number,emphasised:boolean}[], cell=28) {
+  const taken=new Set<string>(),drawn:number[]=[]
+  const order=marks.map((_,i)=>i).sort((a,b)=>Number(marks[b].emphasised)-Number(marks[a].emphasised)||a-b)
+  for(const i of order) {
+    const key=Math.floor(marks[i].x/cell)+':'+Math.floor(marks[i].y/cell)
+    if(taken.has(key)) continue
+    taken.add(key)
+    drawn.push(i)
+  }
+  return drawn.sort((a,b)=>a-b)
+}
+
 export function paint(ctx:CanvasRenderingContext2D, network:Network, view:Camera, size:Size,
   selected:string[], hover:Hit, labels:boolean, pixelRatio:number, palette:Palette=palettes.dark, edge?:string|null) {
   const {width,height}=size
@@ -110,12 +124,17 @@ export function paint(ctx:CanvasRenderingContext2D, network:Network, view:Camera
   ctx.textAlign='center'
   ctx.textBaseline='middle'
   ctx.font='16px "Roboto Condensed",Arial,sans-serif'
+  const flagged=[]
   for(const link of links) {
     const marks=flagMarks(link.flags)
     if(!marks) continue
     const p=pointOnCurve(link,.5),x=view.x+p.x*scale,y=view.y+p.y*scale
     if(x<-40||y<-20||x>width+40||y>height+20) continue
-    ctx.globalAlpha=dim&&!(relates(link)||activeLinks.has(link.id))?.25:1
+    flagged.push({marks,x,y,emphasised:relates(link)||activeLinks.has(link.id)})
+  }
+  for(const i of flagSlots(flagged)) {
+    const {marks,x,y,emphasised}=flagged[i]
+    ctx.globalAlpha=dim&&!emphasised?.25:1
     ctx.lineWidth=3
     ctx.strokeStyle=palette.halo
     ctx.strokeText(marks,x,y)

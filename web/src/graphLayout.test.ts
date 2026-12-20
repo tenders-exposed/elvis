@@ -1,4 +1,4 @@
-import {emphasis,locate} from './graphScene'
+import {emphasis,flagSlots,locate} from './graphScene'
 import { describe, expect, it } from 'vitest'
 import { buildNetwork, easeInOut, fitView, focusView, pointOnCurve, tweenView, zoomAt } from './graphLayout'
 import type { GraphNode, GraphEdge } from './types'
@@ -152,5 +152,15 @@ describe('emphasis',()=>{
  it('a hovered connection is active, like a selected one',()=>{
   const e=emphasis(network,[],{kind:'edge',id:'e3'})
   expect([...e.active]).toEqual(['e3']);expect([...e.lit].sort()).toEqual(['0','3'])
+ })
+})
+
+describe('flagSlots',()=>{
+ it('keeps one flag mark per 28px cell, so marks never pile up',()=>{
+  const at=(x:number,y:number,emphasised=false)=>({x,y,emphasised})
+  expect(flagSlots([at(5,5),at(10,12),at(40,5),at(70,70)])).toEqual([0,2,3])
+ })
+ it('places emphasised marks first, so they win their cell',()=>{
+  expect(flagSlots([{x:5,y:5,emphasised:false},{x:9,y:9,emphasised:true}])).toEqual([1])
  })
 })

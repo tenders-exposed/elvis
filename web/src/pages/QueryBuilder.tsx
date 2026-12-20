@@ -13,7 +13,6 @@ import {Notice} from '../ui'
 import './pages.css'
 import './builder.css'
 
-const LIMIT=2000
 
 /** Where the builder starts: an encoded draft, a saved project, or a fresh query. */
 function useStart(){
@@ -82,7 +81,7 @@ function Wizard({initial,projectId}:{initial:Draft,projectId:string|null}){
 
  const matches=step1?counts.data?.matches:undefined
  const selectedBids=cpvs.size?counts.data?.cpvs.filter(c=>cpvs.has(c.code)).reduce((s,c)=>s+c.count,0)??0:matches??0
- const ready=step1&&matches!==undefined&&matches>=1&&matches<=LIMIT&&!counts.isFetching
+ const ready=step1&&matches!==undefined&&matches>=1&&!counts.isFetching
  const status=(done:boolean,active:boolean)=>done?'done':active?'active':'pending'
 
  function visualise(){
@@ -154,7 +153,7 @@ function Wizard({initial,projectId}:{initial:Draft,projectId:string|null}){
 
   <div className="wizard-finish">
    <p className="hint" aria-live="polite">{!step1?'Select at least one country or actor.':matches===undefined?'Counting awards…':matches===0?'No awards match this selection.'
-    :matches>LIMIT?`More than ${LIMIT} awards match. Narrow the selection.`:`${matches} awards will be visualised.`}</p>
+    :`${matches} awards will be visualised.`}</p>
    <button type="button" className="btn-large" disabled={!ready} onClick={visualise}>Visualise!</button>
   </div>
  </div>
