@@ -71,3 +71,27 @@ describe('graph pointer targets', () => {
     expect(locate(network,view,network.points[0])).toEqual({kind:'vertex',id:'0'})
   })
 })
+
+describe('measure-based sizing', () => {
+  const pair: GraphNode[] = [
+    { id: 'busy', name: 'Busy', type: 'supplier', count: 10, value: 1 },
+    { id: 'rich', name: 'Rich', type: 'supplier', count: 1, value: 1000 },
+  ]
+  const radius = (nodeSize: 'count' | 'value', id: string) =>
+    buildNetwork(pair, [], false, { nodeSize, edgeSize: 'value' }).byId.get(id)!.radius
+  it('sizes dots by number of contracts or by money', () => {
+    expect(radius('count', 'busy')).toBeGreaterThan(radius('count', 'rich'))
+    expect(radius('value', 'rich')).toBeGreaterThan(radius('value', 'busy'))
+  })
+  it('sizes lines by contracts or by money flow', () => {
+    const ends: GraphNode[] = [pair[0], pair[1], { id: 'b', name: 'B', type: 'buyer', count: 11, value: 1001 }]
+    const two: GraphEdge[] = [
+      { id: 'many', source: 'b', target: 'busy', count: 10, value: 1, tenders: [] },
+      { id: 'big', source: 'b', target: 'rich', count: 1, value: 1000, tenders: [] },
+    ]
+    const width = (edgeSize: 'count' | 'value', id: string) =>
+      buildNetwork(ends, two, false, { nodeSize: 'value', edgeSize }).links.find(l => l.id === id)!.width
+    expect(width('count', 'many')).toBeGreaterThan(width('count', 'big'))
+    expect(width('value', 'big')).toBeGreaterThan(width('value', 'many'))
+  })
+})

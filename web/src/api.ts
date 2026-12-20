@@ -1,5 +1,5 @@
 import {useQuery} from '@tanstack/react-query'
-import type {User} from './types'
+import type {ActorHit,StepFacets,User} from './types'
 
 /** Carries the HTTP status so screens can tell outages, auth, conflicts and bad filters apart. */
 export class ApiError extends Error {
@@ -21,3 +21,7 @@ export const status=(error:unknown)=>error instanceof ApiError?error.status:unde
 export function useSession(){
  return useQuery({queryKey:['account'],queryFn:()=>api<{user:User|null}>('/account'),staleTime:60000})
 }
+
+export type FacetQuery={demo:boolean,countries?:string[],actors?:string[],years?:number[],cpvs?:string[]}
+export const stepFacets=(body:FacetQuery)=>api<StepFacets>('/facets','POST',body)
+export const findActors=(q:string,demo:boolean)=>api<ActorHit[]>(`/actors?q=${encodeURIComponent(q)}&demo=${demo}`)

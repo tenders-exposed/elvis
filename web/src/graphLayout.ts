@@ -1,6 +1,7 @@
 import { MultiUndirectedGraph } from 'graphology'
 import { forceSimulation, forceX, forceY, forceLink, forceManyBody, forceCollide } from 'd3-force'
-import type { GraphNode, GraphEdge } from './types'
+import type { GraphNode, GraphEdge, Settings } from './types'
+import { defaultSettings } from './draft'
 
 export type XY = { x: number; y: number }
 export type Camera = XY & { scale: number }
@@ -12,14 +13,16 @@ export type Link = Omit<GraphEdge, 'source' | 'target'> & {
   width: number
 }
 
-export function buildNetwork(nodes: GraphNode[], edges: GraphEdge[], portrait=false) {
+export function buildNetwork(nodes: GraphNode[], edges: GraphEdge[], portrait=false, settings: Settings=defaultSettings) {
+  const byCount = settings.nodeSize === 'count', edgeByCount = settings.edgeSize === 'count'
   const graph = new MultiUndirectedGraph()
   const maxValue = nodes.reduce((v,n) => Math.max(v,n.value), 1)
   const maxCount = nodes.reduce((v,n) => Math.max(v,n.count), 1)
-  const maxEdge = edges.reduce((v,e) => Math.max(v,e.value), 1)
+  const maxEdge = edges.reduce((v,e) => Math.max(v,edgeByCount?e.count:e.value), 1)
   const points = nodes.map((node, i) => {
     graph.addNode(node.id)
-    const size = .94 * Math.max(0,node.value) / maxValue + .06 * node.count / maxCount
+    const money = Math.max(0,node.value) / maxValue, contracts = node.count / maxCount
+    const size = byCount ? .94 * contracts + .06 * money : .94 * money + .06 * contracts
     const radius = 7 + Math.sqrt(size) * 31
     const distance = Math.sqrt(i) * 65
     return { ...node, radius, x: Math.cos(i * 2.4) * distance, y: Math.sin(i * 2.4) * distance }
@@ -33,7 +36,7 @@ export function buildNetwork(nodes: GraphNode[], edges: GraphEdge[], portrait=fa
     graph.addEdgeWithKey(edge.id,source.id,target.id)
     links.push({ ...edge, source, target,
       bend: (index % 2 ? -1 : 1) * (.085 + .12 * Math.floor(index / 2)),
-      width: 1 + 4 * Math.sqrt(Math.max(0,edge.value) / maxEdge),
+      width: 1 + 4 * Math.sqrt(Math.max(0,edgeByCount?edge.count:edge.value) / maxEdge),
     })
   }
   if (points.length > 1) {
