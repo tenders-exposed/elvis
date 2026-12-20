@@ -1,7 +1,7 @@
 import {useEffect,useMemo,useState} from 'react'
 import {useNavigate,useSearchParams} from 'react-router-dom'
 import {useQuery} from '@tanstack/react-query'
-import {Globe2,X} from 'lucide-react'
+import {Globe2,TriangleAlert,X} from 'lucide-react'
 import ActorPicker from '../ActorPicker'
 import CpvPicker,{AllBox} from '../CpvPicker'
 import RangeSlider from '../RangeSlider'
@@ -10,6 +10,7 @@ import {buildCpvTree,leaves} from '../cpvTree'
 import {decodeDraft,defaultSettings,encodeDraft,type Draft} from '../draft'
 import type {ActorHit,Award,Filters,Measure,Project,Settings} from '../types'
 import {Notice} from '../ui'
+import {selectionWarning} from './selectionWarning'
 import './pages.css'
 import './builder.css'
 
@@ -125,7 +126,8 @@ function Wizard({initial,projectId}:{initial:Draft,projectId:string|null}){
    <li className={'wizard-step '+status(step1&&cpvs.size>0,step1&&allYears.length>0)}>
     <div className="step-text"><h3>Markets / Fields</h3><p>Only selected procurement markets will be visualised. Leave empty for all markets.</p>
      <p><a href="https://simap.ted.europa.eu/cpv" target="_blank" rel="noreferrer">→ Read more about CPV codes</a></p>
-     <p className="selected-count"><b>{selectedBids}</b> <small>winning bids selected</small></p></div>
+     <p className="selected-count"><b>{selectedBids}</b> <small>winning bids selected</small></p>
+     {selectionWarning(cpvs.size,'markets')&&<p className="hint selection-warning" role="status"><TriangleAlert size={13}/> {selectionWarning(cpvs.size,'markets')}</p>}</div>
     <div className="step-body">
      {!step1?<p className="hint">Available CPV codes will be shown here after completing steps 1 and 2.</p>
       :counts.error?<Notice error={counts.error}/>

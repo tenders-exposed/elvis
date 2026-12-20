@@ -86,3 +86,5 @@
 }
 .toggle-all { flex: none; margin: 8px 0 4px; padding-left: 8px; font-weight: 500; }
 .cpv-tree > .toggle-all { margin: 4px 0; padding-left: 26px; border-bottom: 1px solid rgb(var(--fg) / .1); width: 100%; padding-bottom: 8px; }
+p.hint.selection-warning { max-width: 240px; margin-top: 6px; font-size: 12px; line-height: 1.35; color: #c98a1b; }
+p.hint.selection-warning svg { display: inline; vertical-align: -2px; }

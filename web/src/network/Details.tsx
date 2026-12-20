@@ -9,7 +9,10 @@ export type Target={kind:'actor',id:string}|{kind:'edge',id:string}
 type Props={target?:Target,contract?:string,awards:Award[],nodes:Map<string,GraphNode>,edges:Map<string,GraphEdge>,
  nodeOf:(actorId:string)=>string|undefined,openActor:(id:string)=>void,openContract:(id:string)=>void,back:()=>void,close:()=>void}
 
-export const opentender=(a:Award)=>`https://opentender.eu/${a.country.toLowerCase()}/tender/${encodeURIComponent(a.tenderId)}`
+/** Where an award was published: its notice on TED for TED imports, else its opentender.eu tender. */
+export const source=(a:Award)=>a.source==='ted'
+ ?{href:`https://ted.europa.eu/en/notice/-/detail/${encodeURIComponent(a.tenderId)}`,label:'view on TED'}
+ :{href:`https://opentender.eu/${a.country.toLowerCase()}/tender/${encodeURIComponent(a.tenderId)}`,label:'view on opentender.eu'}
 const period=(list:Award[])=>{if(!list.length)return '–';const y=list.map(a=>a.year);return `${Math.min(...y)} - ${Math.max(...y)}`}
 
 /** The Elvis 1 detail view that slides out beside the sidebar: an actor, a relationship, or one tender. */
@@ -138,7 +141,7 @@ function Contract({a,nodeOf,openActor}:{a:Award}&Props){
  const buyers=a.buyers?.length?a.buyers:[a.buyer],winners=a.suppliers?.length?a.suppliers:[a.supplier]
  return <>
   {!a.synthetic&&<section className="external-links">
-   <a className="btn-small link" href={opentender(a)} target="_blank" rel="noreferrer">view on opentender.eu <ExternalLink size={13}/></a>
+   <a className="btn-small link" href={source(a).href} target="_blank" rel="noreferrer">{source(a).label} <ExternalLink size={13}/></a>
   </section>}
   <section>
    <h5>Title</h5>
