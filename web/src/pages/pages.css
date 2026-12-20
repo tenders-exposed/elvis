@@ -1,0 +1,82 @@
+/* Welcome, static pages, footer and project lists, after the Elvis 1 welcome/about/footer styles */
+.page-flow { flex: 1; display: flex; flex-direction: column; }
+.container { width: min(1000px, calc(100% - 40px)); margin: 0 auto; }
+
+/* Hero over the film-noir photo, dark in both themes like the original */
+.hero { position: relative; color: #fff; padding: clamp(56px, 10vh, 110px) 20px 64px; text-align: center;
+  background: linear-gradient(rgba(20,20,22,.82), rgba(20,20,22,.9)), url(/images/journalists-filmnoir-scene.jpg) center/cover; }
+.hero-inner { width: min(940px, 100%); margin: 0 auto; }
+.hero h1 { font-size: clamp(34px, 5.2vw, 58px); font-weight: 700; line-height: 1.1; }
+.flow-text { font-family: var(--serif); font-size: clamp(17px, 1.9vw, 21px); line-height: 1.5; margin: 22px 0; }
+.hero .flow-text { color: rgba(255,255,255,.85); }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 34px 0 46px; }
+.btn-large { display: inline-flex; align-items: center; justify-content: center; height: 54px; padding: 0 30px; border-radius: 2px;
+  background: var(--button); color: var(--on-accent); font-weight: 700; font-size: 18px; text-decoration: none; }
+.btn-large:hover { filter: brightness(1.1); color: var(--on-accent); }
+.node-types { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.node-types h4 { font-family: var(--serif); font-size: 21px; font-weight: 700; margin: 10px 0 8px; }
+.node-types p { font-size: 14.5px; color: rgba(255,255,255,.85); }
+.figure { display: inline-flex; align-items: center; justify-content: center; height: 18px; }
+.figure.buyer, .figure.bidder { width: 18px; border-radius: 99px; }
+.figure.buyer { background: var(--buyer); box-shadow: 0 0 8px var(--buyer); }
+.figure.bidder { background: #27f0fc; box-shadow: 0 0 8px #27f0fc; }
+.figure.relationship { width: 56px; background: linear-gradient(#bbb,#bbb) center/100% 6px no-repeat; justify-content: space-between; }
+.figure.relationship i { width: 18px; height: 18px; border-radius: 99px; background: #ccc; }
+.figure-mini { display: inline-block; width: 9px; height: 9px; border-radius: 99px; margin-right: 3px; vertical-align: middle; }
+.figure-mini.buyer { background: var(--buyer); } .figure-mini.bidder { background: var(--supplier); }
+.figure-mini.relationship { width: 16px; height: 3px; border-radius: 2px; background: var(--muted); }
+
+/* Cyan band */
+.section-about { background: var(--button); color: #10373a; padding: 70px 0; }
+.section-about .big-title { font-size: clamp(36px, 5vw, 60px); font-weight: 700; color: #135f65; line-height: 1.1; }
+.section-about .big-content { font-size: clamp(19px, 2.2vw, 24px); }
+.section-about a { color: #0d3f43; font-weight: 700; text-decoration: underline; }
+.section-about a:hover { color: #000; }
+.about-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 26px 48px; margin-top: 40px; }
+.about-grid h3 { font-size: 26px; font-weight: 700; color: #135f65; margin-bottom: 8px; }
+.links { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 10px; }
+.links a { display: inline-flex; align-items: center; gap: 7px; }
+.inline { display: inline; vertical-align: -2px; }
+
+/* Static articles */
+.static { width: min(820px, calc(100% - 40px)); margin: 48px auto 64px; flex: 1; }
+.static.wide { width: min(1000px, calc(100% - 40px)); }
+.static h1 { font-size: clamp(30px, 4vw, 44px); font-weight: 700; line-height: 1.15; margin-bottom: 18px; }
+.static h2 { font-size: 30px; margin: 34px 0 10px; }
+.static h3 { font-size: 24px; margin: 28px 0 8px; }
+.static p, .static li { color: rgb(var(--fg) / .82); font-size: 15.5px; margin-bottom: 10px; }
+.static ol, .static ul { padding-left: 22px; } .static ol { list-style: decimal; } .static ul { list-style: disc; }
+.team { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.card { padding: 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 5px; }
+.card h4 { font-family: var(--serif); font-size: 19px; font-weight: 700; }
+.card h6 { color: var(--muted); font-size: 13px; margin: 4px 0 10px; }
+.logo-cards { display: flex; flex-wrap: wrap; gap: 12px; }
+.logo-cards a { display: grid; place-items: center; width: 220px; height: 110px; padding: 16px; background: #fff; border-radius: 5px; }
+.logo-cards img { max-width: 100%; max-height: 70px; }
+
+/* Project list (shared with gallery and my projects) */
+.project-list { display: grid; gap: 10px; margin-top: 22px; }
+.project-item { display: block; padding: 18px 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 5px; color: var(--ink); text-decoration: none; }
+a.project-item:hover { border-color: var(--accent); color: var(--ink); }
+.project-name { font-family: var(--serif); font-size: 22px; font-weight: 700; }
+.project-name small { color: var(--muted); font-size: 14px; }
+.project-description { color: rgb(var(--fg) / .75); margin-top: 4px; }
+.project-meta { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 8px; color: var(--muted); font-size: 13px; }
+
+/* Footer */
+.site-footer { background: var(--chrome); border-top: 1px solid var(--line); margin-top: auto; }
+.footer-main { width: min(1000px, calc(100% - 40px)); margin: 0 auto; padding: 44px 0; display: grid; grid-template-columns: 1fr 1.3fr auto; gap: 30px; align-items: start; }
+.footer-brand { display: grid; justify-items: center; gap: 10px; color: var(--muted); letter-spacing: .1em; }
+:root[data-theme=light] .footer-brand img { filter: invert(1); }
+.footer-links { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 26px; }
+.footer-links a, .footer-social a { color: rgb(var(--fg) / .7); text-decoration: underline; text-underline-offset: 3px; }
+.footer-links a:hover, .footer-social a:hover { color: var(--ink); }
+.footer-social a { display: inline-flex; gap: 8px; align-items: center; font-size: 17px; }
+.partner-strip { background: #fff; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 22px 40px; padding: 30px 20px; }
+.partner-strip img { max-height: 60px; max-width: 220px; }
+
+@media (max-width: 760px) {
+  .node-types, .about-grid, .footer-main { grid-template-columns: 1fr; }
+  .footer-brand { justify-items: start; }
+  .btn-large { height: 48px; font-size: 16px; padding: 0 22px; }
+}
