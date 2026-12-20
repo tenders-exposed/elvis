@@ -1,4 +1,4 @@
-import {useEffect,useMemo} from 'react'
+import {useEffect,useMemo,useRef} from 'react'
 import {useNavigate} from 'react-router-dom'
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query'
 import {api,status,useSession} from '../api'
@@ -54,7 +54,13 @@ export function useNetworkData(mode:Mode){
  const name=edit?.name||p?.name||''
  const live=!!edit
 
- useEffect(()=>{reset(mode.kind==='draft'?[]:p?.groups??[])},[p?.id,p?.revision]) // eslint-disable-line react-hooks/exhaustive-deps
+ // Groups come from the project once per load (or after Reload); renaming or sharing must not wipe unsaved merges.
+ const synced=useRef<string|null>(null),resync=useRef(false)
+ useEffect(()=>{
+  const key=mode.kind==='draft'?'draft':p?.id
+  if(!key||synced.current===key&&!resync.current)return
+  reset(mode.kind==='draft'?[]:p?.groups??[]);synced.current=key;resync.current=false
+ },[mode.kind,p?.id,p?.revision]) // eslint-disable-line react-hooks/exhaustive-deps
 
  const pinned=savedPath+'/awards'
  const results=useQuery({
@@ -100,7 +106,7 @@ export function useNetworkData(mode:Mode){
   saving:persist.isPending,saveError:persist.error,resetSaveError:persist.reset,
   save:(saveName?:string)=>persist.mutateAsync(mode.kind==='project'?{save:true}:{name:saveName}),
   update:(edit:ProjectEdit)=>persist.mutateAsync(edit),
-  reload:()=>{persist.reset();cache.invalidateQueries({queryKey:[savedPath]});results.refetch()},
+  reload:()=>{resync.current=true;persist.reset();cache.invalidateQueries({queryKey:[savedPath]});results.refetch()},
   setGroups,
  }
 }
