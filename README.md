@@ -1,56 +1,60 @@
-# Elvis web client
+# Elvis
 
-Hello!
+Elvis turns public procurement data into networks you can explore. Governments and companies are dots, and the contracts between them are lines. You can see who buys from whom, how much money moves, where competition is thin and which contracts carry red flags.
 
-This is the first web client created for Elvis, an app that enhances the
-exploration of public spending data.
+This repository is the web client. The API and the data importers are in [tenders-exposed/elvis-backend](https://github.com/tenders-exposed/elvis-backend).
 
-If you want to get involved, please read on to discover the tech stack and some
-of the requirements, then head to the [CONTRIBUTING](./CONTRIBUTING.md) file in
-this repository.
+- Project homepage: http://tenders.exposed
+- Discussion forum: https://talk.tenders.exposed
 
-If you just want to look around, make sure you also check:
+## Branches
 
-* [Project's homepage](http://tenders.exposed)
-* [Discussion forum](https://talk.tenders.exposed)
-* [The public instance of the project](https://elvis.tenders.exposed)
-* [The backend source code](https://github.com/tenders-exposed/elvis-backend)
-* [The rest of the code](https://github.com/tenders-exposed) in our GitHub organization
+| Branch | What it is |
+|---|---|
+| `2.0` (default) | Elvis 2.0: a React client in [`web/`](web/), talking to the FastAPI service in `elvis-backend/v2`. |
+| `master`, `develop`, `defense-elvis` | Elvis 1: the Ember app, which is also still at the root of `2.0` for reference. It talks to the legacy Node API. |
 
-## Stack
+## What it does
 
-* [Ember.js](http://emberjs.com/)
-* [SASS](http://sass-lang.com/)
-* [Materialize](http://materializecss.com/)
-* [Vis.js](http://visjs.org/)
-* Other awesome libraries and techniques
+- **Query builder** (`/network/new`) in five steps: countries and/or actors, year range, markets (a searchable CPV tree), what dots and lines represent (contracts or money), and a name. Counts narrow at each step.
+- **Network page**, drawn with vis.js and Elvis 1's options:
+  - Large networks are laid out in a Web Worker running a port of vis's own physics, so the page stays responsive at thousands of nodes and connections.
+  - Controls: get a link, stop movement, redraw, fit, zoom, a threshold that hides small actors, merging actors into clusters, image export, a tour, and a debug panel for trying vis's physics, stabilization and clustering options.
+  - The sidebar lists companies, governments and tenders. Details cover an actor, a relationship or a single contract, and link to the source notice.
+- **Red flags and undisclosed amounts**, as Elvis 1 showed them: ⚑ marks on connections, flag tags and counts in the details, single bids underlined. An unknown amount shows a fruit.
+- **Projects and sharing**: accounts, saved projects, read-only share links and a public gallery.
+- Light and dark themes, and a phone layout.
 
-## Prerequisites
+## Running it
 
-You will need the following things properly installed on your computer.
+Start the API first: see [elvis-backend's README](https://github.com/tenders-exposed/elvis-backend/tree/2.0/v2). Then, with Node 22 or later:
 
-* [Git](http://git-scm.com/)
-* [Node.js](http://nodejs.org/) (with NPM)
-* [Bower](http://bower.io/)
-* [Ember CLI](http://ember-cli.com/)
+```sh
+cd web
+npm ci
+npm run dev          # http://localhost:5173, /api proxied to http://127.0.0.1:8123
+```
 
-## Installation
+To proxy to an API on another address, set `ELVIS_API`, e.g. `ELVIS_API=http://127.0.0.1:8124 npm run dev`.
 
-* `git clone <repository-url>` this repository
-* change into the new directory
-* `npm install -g yarn`
-* `yarn`
-* `bower install`
+## Tests
 
-## Running / Development
+```sh
+cd web
+npm test             # unit tests (vitest)
+npm run build        # type check and production build
+npm run e2e          # browser walk-through against running servers (Playwright)
+```
 
-* `ember serve`
-* Visit your app at [http://localhost:4200](http://localhost:4200).
+The end-to-end run goes from the welcome page through a sample-data network, its sidebar, details, red flags and a merge. It then covers accounts, saving, editing, sharing, the gallery and deleting, and it fails on any page error.
 
+## Data
 
-# LICENSE
+The data comes from [opentender.eu](https://opentender.eu), built by the DIGIWHIST project, and from [TED](https://ted.europa.eu), the EU's procurement journal. The backend's importers read both.
 
-    Copyright (C) 2015-2016 Members of the "tenders-exposed" GitHub organisation
+## License
+
+    Copyright (C) 2015-2026 Members of the "tenders-exposed" GitHub organisation
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU Affero General Public License as

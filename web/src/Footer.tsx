@@ -17,11 +17,11 @@ export default function Footer(){
    <div className="footer-brand"><img src="/elvis-logo-white.png" alt="Elvis" width={120}/><small>public spending as a node graph</small></div>
    <nav className="footer-links" aria-label="Footer">
     <Link to="/about">About</Link><Link to="/terms-conditions">Terms and Conditions</Link>
-    <Link to="/gallery">Gallery</Link><a href="https://github.com/tenders-exposed/elvis-ember/blob/develop/LICENSE">Data License</a>
+    <Link to="/gallery">Gallery</Link><a href="https://github.com/tenders-exposed/elvis/blob/develop/LICENSE">Data License</a>
     <a href="https://talk.tenders.exposed">Community</a><Link to="/contact">Contact</Link>
     <a href={THESIS}>Methodology</a>
    </nav>
-   <div className="footer-social"><a href="https://github.com/tenders-exposed/elvis-ember"><Github size={18}/>Elvis on GitHub</a></div>
+   <div className="footer-social"><a href="https://github.com/tenders-exposed/elvis"><Github size={18}/>Elvis on GitHub</a></div>
   </div>
   <div className="partner-strip">{PARTNERS.map(([href,src,alt])=><a key={href} href={href}><img src={src} alt={alt}/></a>)}</div>
  </footer>
