@@ -145,6 +145,8 @@
 .detailview section { padding: .5em 0 1.5em; }
 .detailview-restriction + section { padding-top: 2.4em; }
 .detailview h2 { font-family: var(--serif); font-size: 1.78rem; line-height: 1.2; margin: 0; overflow-wrap: anywhere; }
+.detailview p.lot-title { margin: 6px 0 0; font-size: 15px; color: var(--muted, #8a8f98); }
+.detailview span.lot-title { color: var(--muted, #8a8f98); }
 .detailview h5 { color: var(--muted); font-size: 12.5px; font-weight: 400; letter-spacing: .025em; margin: .5em 0; }
 .detailview p { line-height: 1.5; }
 .detailview .link { display: inline; padding: 0; background: none; border: 0; color: var(--ink); font: inherit; text-align: left; text-decoration: underline; text-decoration-color: rgb(var(--fg) / .35); text-underline-offset: 2px; cursor: pointer; }

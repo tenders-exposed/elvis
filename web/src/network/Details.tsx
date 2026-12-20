@@ -9,10 +9,11 @@ export type Target={kind:'actor',id:string}|{kind:'edge',id:string}
 type Props={target?:Target,contract?:string,awards:Award[],nodes:Map<string,GraphNode>,edges:Map<string,GraphEdge>,
  nodeOf:(actorId:string)=>string|undefined,openActor:(id:string)=>void,openContract:(id:string)=>void,back:()=>void,close:()=>void}
 
-/** Where an award was published: its notice on TED for TED imports, else its opentender.eu tender. */
+/** Where an award was published: its notice on TED for TED imports, else its opentender.eu tender,
+ * whose page is addressed by the record id with the persistent id as `pid`. */
 export const source=(a:Award)=>a.source==='ted'
  ?{href:`https://ted.europa.eu/en/notice/-/detail/${encodeURIComponent(a.tenderId)}`,label:'view on TED'}
- :{href:`https://opentender.eu/${a.country.toLowerCase()}/tender/${encodeURIComponent(a.tenderId)}`,label:'view on opentender.eu'}
+ :{href:`https://opentender.eu/${a.country.toLowerCase()}/tender/${a.sourceId?`${encodeURIComponent(a.sourceId)}?pid=${encodeURIComponent(a.tenderId)}`:encodeURIComponent(a.tenderId)}`,label:'view on opentender.eu'}
 const period=(list:Award[])=>{if(!list.length)return '–';const y=list.map(a=>a.year);return `${Math.min(...y)} - ${Math.max(...y)}`}
 
 /** The Elvis 1 detail view that slides out beside the sidebar: an actor, a relationship, or one tender. */
@@ -129,7 +130,7 @@ function ContractsTable({list,second,cell,open,amountLabel='Awarded amount'}:{li
  return <div className="table-scroll"><table className="contracts-table">
   <thead><tr><th className="title">Contract</th><th>{second}</th>{th('bids','Bids')}<th className="flags">Flags</th>{th('value',amountLabel)}</tr></thead>
   <tbody>{rows.map(a=><tr key={a.id}>
-   <td className="title"><button className="link" onClick={()=>open(a.id)}><FileText size={14}/> {a.title}</button></td>
+   <td className="title"><button className="link" onClick={()=>open(a.id)}><FileText size={14}/> {a.title}{a.lotTitle&&<span className="lot-title"> · {a.lotTitle}</span>}</button></td>
    <td>{cell(a)}</td><td className="bids">{a.bidsCount===1?<span className="red-bids" title="Single bid">1</span>:a.bidsCount??'-'}</td>
    <td className="flags"><FlagCount types={a.flags}/></td>
    <td className="value">{a.value==null?<Unknown seed={a.id}/>:euros(a.value)}</td>
@@ -146,6 +147,7 @@ function Contract({a,nodeOf,openActor}:{a:Award}&Props){
   <section>
    <h5>Title</h5>
    <h2>{a.title}</h2>
+   {a.lotTitle&&<p className="lot-title">Lot: {a.lotTitle}</p>}
    <div className="tags">
     <span className="tag">{a.country}</span>
     <span className="tag">{a.cpv} · {a.cpvName}</span>
