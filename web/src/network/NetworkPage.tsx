@@ -91,7 +91,8 @@ function Network({mode}:{mode:Mode}){
  },[awards,target,link,picked,nodes,edges])
 
  function act(c:Control){
-  if(c==='fit')graph.current?.fit()
+  if(c==='physics')graph.current?.physics()
+  else if(c==='fit')graph.current?.fit()
   else if(c==='zoom-in')graph.current?.zoom(1.25)
   else if(c==='zoom-out')graph.current?.zoom(.8)
   else if(c==='tour')tour.show()
@@ -121,7 +122,7 @@ function Network({mode}:{mode:Mode}){
   <div className="net-canvas">
    {data.status==='loading'?<p className="empty" role="status">Please wait, the network is being loaded...</p>
    :!awards.length?<div className="empty"><h2>No awards match</h2><p>Try wider criteria.</p>{!readOnly&&<Link className="btn-large" to={editQuery}>Edit query</Link>}</div>
-   :<Graph ref={graph} controls={false} settings={settings} nodes={network.nodes} edges={network.edges}
+   :<Graph ref={graph} settings={settings} nodes={network.nodes} edges={network.edges}
      selected={link?[]:selected} edge={link?.id} onSelect={select} onEdge={pickEdge}/>}
   </div>
 

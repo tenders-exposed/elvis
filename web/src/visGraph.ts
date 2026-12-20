@@ -1,0 +1,47 @@
+import type {GraphEdge,GraphNode,Settings} from './types'
+import {flagName} from './flags'
+
+/** The network as Elvis 1 drew it with vis.js: the same options, colours and data mapping. */
+
+export type Theme='dark'|'light'
+
+const INK={dark:'rgba(255, 255, 255, .5)',light:'rgba(26, 26, 28, .6)'}
+const LINK={dark:{color:'#313939',highlight:'#b1b1b1'},light:{color:'#c9cdcd',highlight:'#4e4e4e'}}
+export const COLOURS={supplier:'rgb(36, 243, 255)',buyer:'rgb(246, 49, 136)'}
+export const BACKGROUND={dark:'#1a1a1c',light:'#f7f7f8'}
+
+// app/controllers/network/show.js networkOptions in Elvis 1
+export function visOptions(theme:Theme){
+ return {
+  nodes:{shape:'dot',scaling:{min:5,max:30},font:{face:'Roboto Condensed',size:9,color:INK[theme]}},
+  edges:{
+   arrows:{to:{enabled:true,scaleFactor:.1},middle:{enabled:false,scaleFactor:.1},from:{enabled:false,scaleFactor:.1}},
+   color:{...LINK[theme]},
+   font:{face:'Roboto Condensed',size:8,color:INK[theme],strokeWidth:0},
+   scaling:{label:{enabled:false}},
+  },
+  layout:{improvedLayout:true},
+  physics:{
+   enabled:true,maxVelocity:50,minVelocity:.1,solver:'barnesHut',timestep:.3,adaptiveTimestep:true,
+   barnesHut:{gravitationalConstant:-2000,springConstant:.04,damping:.09},
+   stabilization:{enabled:true,iterations:1000,updateInterval:100,onlyDynamicEdges:false,fit:true},
+  },
+  // Elvis 1 restyled vis's zoom buttons into its right-hand rail; this app draws that rail itself.
+  interaction:{hover:true,hoverConnectedEdges:true,navigationButtons:false,keyboard:false,multiselect:true},
+ }
+}
+
+// app/transforms/nodes.js: bidders cyan, buyers magenta
+export function visNodes(nodes:GraphNode[],settings:Settings){
+ return nodes.map(n=>({id:n.id,label:n.name,type:n.type,color:n.type==='buyer'?COLOURS.buyer:COLOURS.supplier,
+  value:settings.nodeSize==='count'?n.count:Math.max(0,n.value)}))
+}
+
+// app/models/network.js flaggedEdges: one ⚑ per flag as the label, the flag names as the title
+export function visEdges(edges:GraphEdge[],settings:Settings){
+ return edges.map(e=>{
+  const flags=e.flags??[]
+  return {id:e.id,from:e.source,to:e.target,value:settings.edgeSize==='count'?e.count:Math.max(0,e.value),
+   label:flags.length?'⚑'.repeat(flags.length):undefined,title:flags.length?flags.map(flagName).join(', '):undefined}
+ })
+}
