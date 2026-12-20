@@ -10,6 +10,7 @@ import {status} from '../api'
 import Controls,{type Control} from './Controls'
 import Details,{type Target} from './Details'
 import MergeModal from './MergeModal'
+import DebugPanel from './DebugPanel'
 import Sidebar,{type Tab} from './Sidebar'
 import InfoBox from './InfoBox'
 import Tour,{useTour} from './Tour'
@@ -39,6 +40,7 @@ function Network({mode}:{mode:Mode}){
  const graph=useRef<GraphHandle>(null)
  const tour=useTour()
  const [dialog,setDialog]=useState<Dialog>(null)
+ const [debug,setDebug]=useState(false)
  const [params,setParams]=useSearchParams()
 
  const network=useMemo(()=>aggregate(awards,groups),[awards,groups])
@@ -93,6 +95,8 @@ function Network({mode}:{mode:Mode}){
 
  function act(c:Control){
   if(c==='physics')graph.current?.physics()
+  else if(c==='redraw')graph.current?.redraw()
+  else if(c==='debug')setDebug(d=>!d)
   else if(c==='fit')graph.current?.fit()
   else if(c==='zoom-in')graph.current?.zoom(1.25)
   else if(c==='zoom-out')graph.current?.zoom(.8)
@@ -139,6 +143,7 @@ function Network({mode}:{mode:Mode}){
    close={()=>setUrl({actor:null,edge:null,contract:null})}/>}
 
   {awards.length>0&&<Controls onAction={act}/>}
+  {debug&&awards.length>0&&<DebugPanel nodes={shown.nodes.length} edges={shown.edges.length} redraw={()=>graph.current?.redraw()} close={()=>setDebug(false)}/>}
   {(link||picked.length>0)&&!details&&<InfoBox picked={picked} link={link} nodes={nodes} names={names} awards={awards} settings={settings}
    onClose={()=>select(null,false)} onMerge={()=>setDialog('merge')} onSplit={n=>setGroups(groups.filter(g=>g.id!==n.id))}
    onDetails={()=>link?setUrl({edge:link.id,actor:null,contract:null}):setUrl({actor:picked[0].id,edge:null,contract:null})}/>}

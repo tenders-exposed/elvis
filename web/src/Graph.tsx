@@ -1,8 +1,9 @@
-import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react'
 import { DataSet, Network, type IdType } from 'vis-network/standalone'
 import type { GraphNode, GraphEdge, Settings } from './types'
 import { defaultSettings } from './draft'
-import { BACKGROUND, FLAGGED, dense, fitView, visEdges, visNodes, visOptions, type Range } from './visGraph'
+import { BACKGROUND, FLAGGED, fitView, visEdges, visNodes, visOptions, type Range } from './visGraph'
+import { plan, useLayout, type LastRun } from './layoutOptions'
 import type { LayoutMessage } from './layout'
 import { useTheme } from './theme'
 import './Graph.css'
@@ -30,16 +31,18 @@ export type GraphHandle = {
   focus:(ids:string[],inset?:number)=>void
   /** Elvis 1's "Stop movement": turns physics off or back on; returns whether it is now on. */
   physics:()=>boolean
+  /** Lays the network out again from new starting positions (or the debug panel's seed), with the debug panel's options. */
+  redraw:()=>void
   size:()=>{width:number,height:number}
 }
-/** Above this many connections, edges stop carrying their own physics bodies (smooth: continuous)
- *  and vis's physics runs in a worker (physics.ts, step for step the same) instead of on the page. */
-const LARGE=1500
-/** How long a network may keep moving after its stabilization before it is frozen, as if "Stop
- *  movement" had been pressed: a network that never comes to rest would otherwise run vis's
- *  physics on the page for ever. The worker keeps the same limit (layout.ts). */
-const SETTLE_MS=30000
-type Body = { body:{ nodes:Record<string,{x:number,y:number}|undefined> } }
+/* How a network is laid out comes from layoutOptions.ts (ELVIS_LAYOUT unless changed in the debug
+ * panel): above largeEdges connections, edges stop carrying their own physics bodies (smooth:
+ * continuous) and vis's physics runs in a worker (physics.ts, step for step the same) instead of on
+ * the page. A network still moving settleSeconds after its stabilization is frozen, as if "Stop
+ * movement" had been pressed: one that never comes to rest would otherwise run for ever. */
+type Body = { body:{ nodes:Record<string,{x:number,y:number}|undefined>, nodeIndices:string[] } }
+type Cluster = { value?:number, color?:unknown }
+const report=(patch:Partial<LastRun>)=>{ const last=useLayout.getState().last; if(last) useLayout.setState({last:{...last,...patch}}) }
 type Info = { ms:number, iterations:number, nodes:number, edges:number }
 
 /** The network, drawn by vis.js with Elvis 1's options (app/controllers/network/show.js). */
@@ -49,6 +52,8 @@ export default function Graph({nodes,edges,selected,edge,onSelect,onEdge,setting
   const theme=useTheme(s=>s.theme)
   const [progress,setProgress]=useState(0)
   const [info,setInfo]=useState<Info|null>(null)
+  const [run,setRun]=useState(0)
+  const settleMs=useRef(30000)
   const moving=useRef(true)
   const count=useRef(0)
   // The worker laying out a large network: 'stabilizing' behind the loading bar, then 'live'.
@@ -61,7 +66,9 @@ export default function Graph({nodes,edges,selected,edge,onSelect,onEdge,setting
     clearTimeout(settle.current)
     moving.current=false
     vis.current?.setOptions({physics:{enabled:false}})
+    report({state:'frozen'})
   }
+  const arm=()=>{ clearTimeout(settle.current); if(Number.isFinite(settleMs.current)) settle.current=window.setTimeout(freeze,settleMs.current) }
   const release=()=>{
     stopWorker()
     if(moving.current) vis.current?.setOptions({physics:{enabled:true}})
@@ -92,24 +99,25 @@ export default function Graph({nodes,edges,selected,edge,onSelect,onEdge,setting
     // vis starts simulating: after loading, a drag, or "Stop movement" pressed again
     network.on('startStabilizing',()=>{
       started=performance.now()
-      clearTimeout(settle.current)
-      settle.current=window.setTimeout(freeze,SETTLE_MS)
+      arm()
     })
     network.on('stabilizationProgress',({iterations,total:of}:{iterations:number,total:number})=>{
       total=of
       setProgress(Math.round(iterations/of*100))
     })
     network.on('stabilizationIterationsDone',()=>{
-      clearTimeout(settle.current)
-      settle.current=window.setTimeout(freeze,SETTLE_MS)
+      arm()
       setProgress(100)
-      fitVisible()
-      setInfo({ms:Math.ceil(performance.now()-started),iterations:total,
-        nodes:Object.keys(network.getPositions()).length,edges:count.current})
+      if(useLayout.getState().options.fit) fitVisible()
+      const ms=Math.ceil(performance.now()-started)
+      setInfo({ms,iterations:total,nodes:Object.keys(network.getPositions()).length,edges:count.current})
+      report({ms,iterations:total,state:'settling'})
     })
-    network.on('stabilized',()=>clearTimeout(settle.current))
+    network.on('stabilized',()=>{ clearTimeout(settle.current); if(moving.current) report({state:'at rest'}) })
     network.on('click',({nodes,edges,event}:{nodes:IdType[],edges:IdType[],event:{srcEvent:MouseEvent}})=>{
       const e=event.srcEvent, multi=!!(e?.shiftKey||e?.metaKey||e?.ctrlKey)
+      // a cluster made in the debug panel opens where it is
+      if(nodes.length&&network.isCluster(nodes[0])) { network.openCluster(nodes[0]); return }
       if(nodes.length) handlers.current.onSelect(String(nodes[0]),multi)
       else if(edges.length) handlers.current.onEdge(String(edges[0]))
       else handlers.current.onSelect(null,false)
@@ -131,12 +139,27 @@ export default function Graph({nodes,edges,selected,edge,onSelect,onEdge,setting
     setProgress(0)
     setInfo(null)
     moving.current=true
-    const large=edges.length>LARGE
-    const options=visOptions(theme,large,dense(nodes.length,edges.length))
-    network.setOptions({physics:{enabled:!large,barnesHut:options.physics.barnesHut},edges:{smooth:options.edges.smooth}})
+    const o=useLayout.getState().options
+    const p=plan(o,nodes.length,edges.length)
+    settleMs.current=p.settleMs
+    // vis places new nodes from its seed: a redraw without a chosen seed starts somewhere new
+    const seed=o.seed??Math.floor(Math.random()*1e6)
+    network.setOptions({physics:p.physics,edges:{smooth:p.smooth},layout:{improvedLayout:o.improvedLayout,randomSeed:seed}})
     edgeSet.current=new DataSet<object>(visEdges(edges,settings,useTheme.getState().theme))
+    useLayout.setState({last:{engine:p.worker?'worker':'vis',seed:String(seed),nodes:nodes.length,edges:edges.length,state:'stabilizing'}})
     network.setData({nodes:new DataSet<object>(visNodes(nodes,settings)),edges:edgeSet.current})
-    if(!large) return
+    if(o.cluster!=='none'&&!p.worker) {
+      const clustering={processProperties:(cluster:object,children:Cluster[])=>({...cluster,shape:'dot',borderWidth:3,
+        label:`${children.length} actors`,value:children.reduce((sum,n)=>sum+(n.value??0),0),color:children[0]?.color})}
+      if(o.cluster==='hubsize') network.clusterByHubsize(Math.max(1,o.clusterValue),clustering)
+      else for(let i=0;i<Math.max(1,o.clusterValue);i++) network.clusterOutliers(clustering)
+      report({clusters:(network as unknown as Body).body.nodeIndices.filter(id=>network.isCluster(id)).length})
+    }
+    if(!p.worker) {
+      // without a stabilization vis shows the network moving from the start
+      if(!o.stabilize&&nodes.length) { setProgress(100); fitVisible(); report({ms:0,iterations:0,state:'settling'}) }
+      return
+    }
     // vis has placed the nodes; its stabilization continues from there in the worker, in vis's node
     // and edge order, so that the result is the one vis would reach.
     const ids=nodes.map(n=>n.id),index=new Map(ids.map((id,i)=>[id,i]))
@@ -165,9 +188,11 @@ export default function Graph({nodes,edges,selected,edge,onSelect,onEdge,setting
       if(m.kind==='progress') setProgress(Math.min(99,Math.round(m.done/m.total*100)))
       else if(m.kind==='stabilized') {
         apply(m.x,m.y)
-        fitVisible()
+        if(o.fit) fitVisible()
         setProgress(100)
-        setInfo({ms:Math.ceil(performance.now()-started),iterations:m.iterations,nodes:ids.length,edges:edges.length})
+        const ms=Math.ceil(performance.now()-started)
+        setInfo({ms,iterations:m.iterations,nodes:ids.length,edges:edges.length})
+        report({ms,iterations:m.iterations,state:m.stable?'at rest':'settling'})
         job.phase='live'
         if(!moving.current) stopWorker()
       }
@@ -178,11 +203,12 @@ export default function Graph({nodes,edges,selected,edge,onSelect,onEdge,setting
         // At rest: vis takes over, as in Elvis 1. Out of time: frozen, until "Stop movement" is pressed again.
         if(m.stable) release()
         else { stopWorker(); moving.current=false }
+        report({state:m.stable?'at rest':'frozen'})
       }
     }
-    job.worker.postMessage({x,y,links:Uint32Array.from(links),iterations:1000,options:{damping:options.physics.barnesHut.damping},maxMs:SETTLE_MS},[x.buffer,y.buffer])
+    job.worker.postMessage({x,y,links:Uint32Array.from(links),iterations:p.iterations,options:p.workerOptions,maxMs:p.settleMs},[x.buffer,y.buffer])
     return ()=>{ cancelAnimationFrame(raf); stopWorker() }
-  },[nodes,edges,settings]) // eslint-disable-line react-hooks/exhaustive-deps
+  },[nodes,edges,settings,run]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Only on a theme switch: the network was created with the theme's colours, and re-applying
   // them walks every edge, which on a big network costs a visible fraction of a second.
@@ -255,6 +281,7 @@ export default function Graph({nodes,edges,selected,edge,onSelect,onEdge,setting
   useImperativeHandle(ref,()=>({
     exportPng,
     focus,
+    redraw:()=>setRun(r=>r+1),
     size,
     fit:()=>fitVisible(undefined,!matchMedia('(prefers-reduced-motion: reduce)').matches),
     zoom:(factor:number)=>{
@@ -271,10 +298,15 @@ export default function Graph({nodes,edges,selected,edge,onSelect,onEdge,setting
     },
   }))
 
+  // The loading box sits in the middle of the part of the canvas the panels leave visible,
+  // measured once the page (and so the sidebar) is in place, before it is painted.
+  const loading=progress<100&&nodes.length>0
+  const [shift,setShift]=useState(0)
+  useLayoutEffect(()=>{ if(loading) setShift(Math.min(handlers.current.inset?.()??0,size().width*.7)/2) },[loading,nodes])
   return <div className="elvis-graph">
     {/* hidden until laid out, as vis itself blocks drawing while it stabilizes */}
-    <div ref={box} className={'vis-holder'+(progress<100&&nodes.length>0?' laying-out':'')} role="application" aria-label="Procurement network" />
-    {progress<100&&nodes.length>0&&<div className="graph-loading" role="status">
+    <div ref={box} className={'vis-holder'+(loading?' laying-out':'')} role="application" aria-label="Procurement network" />
+    {loading&&<div className="graph-loading" role="status" style={{marginLeft:shift}}>
       <p>Please wait, the network is being loaded...</p>
       <div className="graph-progress"><span style={{width:progress+'%'}}/></div>
       <small>{progress}%</small>
